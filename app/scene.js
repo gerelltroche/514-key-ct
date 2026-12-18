@@ -20,15 +20,33 @@
   renderer.localClippingEnabled = true; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   const CUT = new T.Plane(new T.Vector3(0, -1, 0), 4.2);
   let dirty = true; const touch = () => { dirty = true; };
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const LOW = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOW ? 1.5 : 2));
+  renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.78;
+  const lin = c => new T.Color(c).convertSRGBToLinear();
   const scene = new T.Scene();
-  const cam = new T.PerspectiveCamera(42, 1, 0.5, 3000);
-  scene.add(new T.HemisphereLight(0xffffff, 0x9aa09a, 0.82));
-  const sun = new T.DirectionalLight(0xfff4e2, 0.62); sun.position.set(-30, 95, 70); sun.target.position.set(30, 0, -28); scene.add(sun); scene.add(sun.target);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.25; sun.shadow.radius = 3;
+  const cam = new T.PerspectiveCamera(42, 1, 0.6, 2400);
+  const hemi = new T.HemisphereLight(lin(0xcfdcf5), lin(0x9a9384), 0.5); scene.add(hemi);
+  const sun = new T.DirectionalLight(lin(0xfff1dc), 2.1); sun.position.set(-30, 95, 70); sun.target.position.set(30, 0, -28); scene.add(sun); scene.add(sun.target);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06;
   { const c = sun.shadow.camera; c.left = -70; c.right = 70; c.top = 75; c.bottom = -75; c.near = 10; c.far = 260; c.updateProjectionMatrix(); }
   function sceneBg() { const c = getComputedStyle(document.documentElement).getPropertyValue('--scene').trim() || '#dfe6e6'; scene.background = new T.Color(c); touch(); }
   sceneBg();
+  // sky dome and a small image-based light built from the same gradient
+  let dome;
+  (function buildSky() {
+    const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+    [[0, '#4c84cf'], [0.3, '#8bb8e8'], [0.46, '#dbe8f1'], [0.5, '#eef2f2'], [0.53, '#d3d9d6'], [1, '#bcc4c0']].forEach(s => gr.addColorStop(s[0], s[1]));
+    g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+    const tx = new T.CanvasTexture(c); tx.encoding = T.sRGBEncoding;
+    dome = new T.Mesh(new T.SphereGeometry(1500, 24, 16), new T.MeshBasicMaterial({ map: tx, side: T.BackSide, depthWrite: false, toneMapped: false, fog: false }));
+    dome.material.userData.lin = 1; dome.renderOrder = -1; scene.add(dome);
+    try { const es = new T.Scene(), sm = new T.MeshBasicMaterial({ map: tx, side: T.BackSide }); sm.color.setScalar(1.35);
+      es.add(new T.Mesh(new T.SphereGeometry(40, 24, 16), sm));
+      const disc = new T.Mesh(new T.SphereGeometry(2.5, 12, 8), new T.MeshBasicMaterial({ color: 0xffffff })); disc.material.color.setScalar(50);
+      disc.position.copy(sun.position).sub(sun.target.position).setLength(35); es.add(disc);
+      const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, 0.03).texture; pm.dispose(); } catch (e) { console.warn('env', e); }
+  })();
   try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', sceneBg); } catch (e) {}
 
   const G = {}; // groups by layer
@@ -39,42 +57,220 @@
   const matIx = {};
   // ---------- procedural detail textures (grayscale; the material colour supplies the hue) ----------
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, gray = v => 'rgb(' + v + ',' + v + ',' + v + ')';
-  function mkTex(ux, uy, base, draw) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = gray(base); g.fillRect(0, 0, 256, 256); draw(g); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / ux, 1 / uy); t.anisotropy = 4; return t; }
+  function mkTex(ux, uy, base, draw) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = gray(base); g.fillRect(0, 0, 256, 256); draw(g); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / ux, 1 / uy); t.anisotropy = 8; t.encoding = T.sRGBEncoding; return t; }
   const speck = (g, n, lo, hi, s) => { for (let i = 0; i < n; i++) { g.fillStyle = gray(Math.round(lo + rnd() * (hi - lo))); const z = s * (0.5 + rnd()); g.fillRect(rnd() * 256, rnd() * 256, z, z); } };
   const grid = (g, n, v, w) => { g.fillStyle = gray(v); for (let i = 0; i <= n; i++) { g.fillRect(i * 256 / n - w / 2, 0, w, 256); g.fillRect(0, i * 256 / n - w / 2, 256, w); } };
+  // ================= procedural PBR textures (paste in place of the old TEX block; keep rnd/gray/mkTex/speck/grid) =================
+  // Tileable fractal value noise. Lattice of cx*cy cells wraps, so the w*h field is seamless. Returns Float32Array in 0..1.
+  function fbm(w, h, cx, cy, oct, gain, value) {         // value=true: blocky value noise (use for 1-3 px grit); default: smooth gradient noise
+    const out = new Float32Array(w * h); let amp = 1; gain = gain || 0.5;
+    for (let o = 0; o < oct && cx <= w / 2 && cy <= h / 2; o++, cx *= 2, cy *= 2, amp *= gain) {
+      const N = cx * cy, GX = new Float32Array(N), GY = new Float32Array(N);
+      for (let i = 0; i < N; i++) { const r = rnd(); if (value) GX[i] = r; else { GX[i] = Math.cos(r * 6.2832); GY[i] = Math.sin(r * 6.2832); } }
+      const xa = new Int32Array(w), xb = new Int32Array(w), xf = new Float32Array(w), xs = new Float32Array(w);
+      for (let x = 0; x < w; x++) { const u = x * cx / w, i = Math.floor(u), f = u - i; xa[x] = i; xb[x] = (i + 1) % cx; xf[x] = f; xs[x] = f * f * f * (f * (f * 6 - 15) + 10); }
+      for (let y = 0, p = 0; y < h; y++) {
+        const v = y * cy / h, j = Math.floor(v), fy = v - j, sy = fy * fy * fy * (fy * (fy * 6 - 15) + 10), r0 = j * cx, r1 = ((j + 1) % cy) * cx;
+        for (let x = 0; x < w; x++, p++) { const A = r0 + xa[x], B = r0 + xb[x], C = r1 + xa[x], D = r1 + xb[x], fx = xf[x], s = xs[x]; let a, b, c, d;
+          if (value) { a = GX[A]; b = GX[B]; c = GX[C]; d = GX[D]; }
+          else { a = GX[A] * fx + GY[A] * fy; b = GX[B] * (fx - 1) + GY[B] * fy; c = GX[C] * fx + GY[C] * (fy - 1); d = GX[D] * (fx - 1) + GY[D] * (fy - 1); }
+          const t = a + (b - a) * s; out[p] += amp * (t + (c + (d - c) * s - t) * sy); }
+      }
+    }
+    let lo = Infinity, hi = -Infinity; for (let i = 0; i < out.length; i++) { const v = out[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const k = 1 / (hi - lo || 1); for (let i = 0; i < out.length; i++) out[i] = (out[i] - lo) * k; return out;
+  }
+  const sstep = (a, b, x) => { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
+  const ridge = v => 1 - Math.abs(2 * v - 1);            // 1 on the 0.5 contour of a noise field: veins, caustics, trowel marks
+  // Each generator returns { a: albedo 0..1, b: height 0..1 | 'same' | null }  ('same' = reuse the albedo canvas as bumpMap, no extra memory)
+  const GEN = {
+    // 13 in. ceramic, 4x4 tiles per 4.33 ft, 128 px per tile, ~1/4 in. light grout, pillowed edges
+    tile(w, h) {
+      const a = new Float32Array(w * h), b = new Float32Array(w * h), P = w / 4, mot = fbm(w, h, 6, 6, 3, 0.55), fine = fbm(w, h, 128, 128, 2, 0.5, 1), tone = [], lip = [];
+      for (let i = 0; i < 16; i++) { tone.push(0.925 + rnd() * 0.06); lip.push(rnd() * 0.06); }
+      for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
+        const tx = x % P, ty = y % P, k = ((y / P) | 0) * 4 + ((x / P) | 0), d = Math.min(tx, P - 1 - tx, ty, P - 1 - ty), e = sstep(1, 3, d), pil = sstep(1, 7, d);
+        a[p] = (0.80 + 0.07 * fine[p]) * (1 - e) + e * (tone[k] + 0.05 * (mot[p] - 0.5) + 0.025 * (fine[p] - 0.5) - 0.035 * (1 - pil));
+        b[p] = (0.15 + 0.15 * fine[p]) * (1 - e) + e * (0.55 + 0.37 * pil + lip[k] + 0.02 * fine[p]);
+      }
+      return { a, b };
+    },
+    // cut pile: salt-and-pepper fibre tips plus soft vacuum/footfall shading
+    carpet(w, h) {
+      const a = new Float32Array(w * h), tip = fbm(w, h, 128, 128, 1, 0.5, 1), tuft = fbm(w, h, 40, 40, 2), lay = fbm(w, h, 3, 3, 3);
+      for (let p = 0; p < a.length; p++) a[p] = 0.50 + 0.26 * tip[p] + 0.14 * tuft[p] + 0.14 * lay[p];
+      return { a, b: 'same' };
+    },
+    // orange-peel wall: colour is almost flat, the relief lives in the bump map
+    paint(w, h) {
+      const a = new Float32Array(w * h), b = new Float32Array(w * h), peel = fbm(w, h, 40, 40, 2, 0.45), roll = fbm(w, h, 2, 4, 3);
+      for (let p = 0; p < a.length; p++) { const q = peel[p]; a[p] = 0.955 + 0.025 * q + 0.02 * roll[p]; b[p] = q; }
+      return { a, b };
+    },
+    // popcorn / heavy-texture ceiling: lumpy blobs with dark crevices
+    popcorn(w, h) {
+      const a = new Float32Array(w * h), n = fbm(w, h, 36, 36, 3, 0.6), g = fbm(w, h, 128, 128, 1, 0.5, 1);
+      for (let p = 0; p < a.length; p++) { const q = sstep(0.38, 0.58, n[p]); a[p] = 0.80 + 0.17 * q + 0.03 * g[p]; }
+      return { a, b: 'same' };
+    },
+    // sand/skip-trowel stucco: grit + trowel ridges + faint weather staining
+    stucco(w, h) {
+      const a = new Float32Array(w * h), grit = fbm(w, h, 96, 96, 2, 0.6, 1), trow = fbm(w, h, 10, 10, 4, 0.5), stain = fbm(w, h, 2, 3, 3);
+      for (let p = 0; p < a.length; p++) { const r = ridge(trow[p]); a[p] = 0.80 + 0.09 * grit[p] + 0.07 * r * r + 0.04 * stain[p]; }
+      return { a, b: 'same' };
+    },
+    // architectural (laminated) shingle: 8 courses of 5-5/8 in. exposure, random-width tabs, raised "dragon teeth", granules.
+    // canvas y runs DOWN the slope: the butt (thick lower) edge of a course is at the bottom of its band.
+    shingle(w, h) {
+      const a = new Float32Array(w * h), b = new Float32Array(w * h), R = 8, rh = h / R, gran = fbm(w, h, 256, 256, 1, 0.5, 1), blend = fbm(w, h, 5, 4, 3), rows = [];
+      for (let r = 0; r < R; r++) { const ws = []; let s = 0; while (s < w) { const t = 30 + rnd() * 44; ws.push(t); s += t; } if (ws.length % 2) { s += 40; ws.push(40); }
+        const off = Math.floor(rnd() * w), id = new Uint8Array(w), ed = new Float32Array(w), tn = ws.map(() => 0.60 + rnd() * rnd() * 0.36); let x0 = 0;
+        ws.forEach((t, i) => { const x1 = x0 + t * w / s; for (let x = Math.round(x0); x < Math.round(x1); x++) { const q = (x + off) % w; id[q] = i; ed[q] = Math.min(x - x0, x1 - 1 - x); } x0 = x1; });
+        rows.push({ id, ed, tn });
+      }
+      for (let y = 0, p = 0; y < h; y++) { const r = (y / rh) | 0, ly = y - r * rh, row = rows[r], up = rows[(r + R - 1) % R];
+        for (let x = 0; x < w; x++, p++) { const i = row.id[x], tooth = i & 1, e = row.ed[x], upT = up.id[x] & 1;
+          let v = row.tn[i] * (0.82 + 0.18 * blend[p]) + 0.22 * (gran[p] - 0.5) + (tooth ? 0.05 : -0.03);
+          v *= 0.50 + 0.50 * sstep(0, upT ? 9 : 4, ly);                 // shadow cast by the course above (deeper under a tooth)
+          if (tooth) v *= 0.80 + 0.20 * sstep(0, 2, e);                 // tooth side edges
+          else v *= 0.86 + 0.14 * sstep(0, 5, e);                       // recessed tab shaded by its raised neighbours
+          if (ly > rh - 1.5) v *= 0.82;                                 // butt edge
+          a[p] = v; b[p] = 0.15 + 0.45 * ly / rh + (tooth ? 0.3 * sstep(0, 2, e) : 0) + 0.10 * gran[p];
+        } }
+      return { a, b };
+    },
+    // broom-finished slab: fine parallel striations (along v), cloudy mottling, pinholes, tooled joint on the 8 ft tile edge
+    concrete(w, h) {
+      const a = new Float32Array(w * h), broom = fbm(w, h, 256, 3, 1, 0.5, 1), br2 = fbm(w, h, 128, 6, 1, 0.5, 1), mot = fbm(w, h, 4, 4, 5, 0.55), pit = fbm(w, h, 128, 128, 1, 0.5, 1);
+      for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
+        const d = Math.min(x, w - 1 - x, y, h - 1 - y), j = sstep(0.5, 4, d);
+        a[p] = (0.74 + 0.13 * mot[p] + 0.07 * broom[p] + 0.05 * br2[p] - 0.14 * sstep(0.955, 0.99, pit[p])) * (0.62 + 0.38 * j);
+      }
+      return { a, b: 'same' };
+    },
+    // sprayed knockdown ("Kool Deck") pool deck: flattened plateaus over a gritty low coat
+    deck(w, h) {
+      const a = new Float32Array(w * h), n = fbm(w, h, 34, 34, 3, 0.55), g = fbm(w, h, 128, 128, 2, 0.5, 1), st = fbm(w, h, 3, 3, 3);
+      for (let p = 0; p < a.length; p++) { const q = sstep(0.46, 0.54, n[p]); a[p] = 0.80 + 0.12 * q + 0.05 * g[p] * (1 - q) + 0.03 * st[p]; }
+      return { a, b: 'same' };
+    },
+    // St. Augustine: broad short blades in every direction over clumpy thatch, baked large-scale patchiness
+    grass(w, h) {
+      const a = new Float32Array(w * h), patch = fbm(w, h, 4, 4, 4, 0.55), clump = fbm(w, h, 36, 36, 3, 0.6);
+      for (let p = 0; p < a.length; p++) a[p] = 0.40 + 0.22 * patch[p] + 0.22 * clump[p];
+      for (let i = 0; i < 14000; i++) { let x = rnd() * w, y = rnd() * h; const an = rnd() * 6.2832, dx = Math.cos(an), dy = Math.sin(an), len = 7 + rnd() * 12, v = 0.50 + rnd() * 0.50, cv = (rnd() - 0.5) * 0.12;
+        for (let s = 0; s < len; s++) { const t = s / len, sh = v * (0.75 + 0.25 * t), X = Math.floor(x), Y = Math.floor(y);
+          for (let k = 0; k < 2; k++) { const q = (((Y + (k && Math.abs(dx) > 0.7 ? 1 : 0)) % h + h) % h) * w + ((X + (k && Math.abs(dx) <= 0.7 ? 1 : 0)) % w + w) % w; a[q] += (sh - a[q]) * 0.7; }
+          x += dx + cv * s * -dy; y += dy + cv * s * dx; } }
+      return { a, b: 'same' };
+    },
+    // white quartz: long soft gray veins (contours of a fractal field, faded in and out), secondary hairlines, fine fleck
+    quartz(w, h) {
+      const a = new Float32Array(w * h), f1 = fbm(w, h, 2, 2, 4, 0.5), f2 = fbm(w, h, 3, 3, 4, 0.55), m1 = fbm(w, h, 3, 3, 2), m2 = fbm(w, h, 4, 4, 2), fl = fbm(w, h, 256, 256, 1, 0.5, 1), cl = fbm(w, h, 5, 5, 3);
+      for (let p = 0; p < a.length; p++) {
+        const v1 = Math.max(0, 1 - Math.abs(f1[p] - 0.5) * 55), halo = Math.max(0, 1 - Math.abs(f1[p] - 0.5) * 9), v2 = Math.max(0, 1 - Math.abs(f2[p] - 0.47) * 110);
+        const k1 = sstep(0.35, 0.65, m1[p]), k2 = sstep(0.45, 0.7, m2[p]);
+        a[p] = 0.97 - 0.30 * v1 * v1 * k1 - 0.07 * halo * halo * k1 - 0.16 * v2 * k2 - 0.03 * cl[p] - 0.05 * sstep(0.8, 0.95, fl[p]);
+      }
+      return { a, b: null };
+    },
+    // shaker door, 1.5 x 3 ft (256 x 512): 2-1/4 in. stiles and rails, recessed flat panel, 1/8 in. reveal on the tile edge
+    panel(w, h) {
+      const a = new Float32Array(w * h), b = new Float32Array(w * h), br = fbm(w, h, 64, 8, 2, 0.5, 1), F = 32;
+      for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
+        const de = Math.min(x, w - 1 - x, y, h - 1 - y), ix = Math.min(x - F, w - 1 - F - x), iy = Math.min(y - F, h - 1 - F - y), inn = Math.min(ix, iy);
+        let v = 0.955 + 0.03 * br[p], z = 1;
+        if (inn >= 0) { z = 0.30 + 0.70 * (1 - sstep(0, 4, inn)); v -= 0.03;
+          v *= 0.72 + 0.28 * sstep(0, 9, y - F);                         // shadow under the top rail
+          v *= 0.84 + 0.16 * sstep(0, 6, x - F);                         // and beside the left stile
+          if (w - 1 - F - x < 2 || h - 1 - F - y < 2) v += 0.04;          // lit lower/right bevel
+        } else if ((y < F || y >= h - F) && (Math.abs(x - F) < 1 || Math.abs(x - (w - F)) < 1)) v -= 0.05; // rail-to-stile joint
+        const gap = sstep(0.5, 2.5, de); v *= 0.45 + 0.55 * gap; z *= gap;
+        a[p] = v; b[p] = z;
+      }
+      return { a, b };
+    },
+    // 3x6 in. glazed subway, running bond: 1 ft x 0.5 ft tile = 2 x 2 tiles of 128 px; 1/8 in. grout; glaze wobble in the bump
+    subway(w, h) {
+      const a = new Float32Array(w * h), b = new Float32Array(w * h), wob = fbm(w, h, 4, 4, 3), gn = fbm(w, h, 64, 64, 1, 0.5, 1), TW = w / 2, TH = h / 2, tone = [0, 1, 2, 3].map(() => 0.95 + rnd() * 0.04);
+      for (let y = 0, p = 0; y < h; y++) { const r = (y / TH) | 0, ty = y - r * TH;
+        for (let x = 0; x < w; x++, p++) { const xs = (x + r * TW / 2) % w, c = (xs / TW) | 0, tx = xs - c * TW;
+          const dx = Math.min(tx, TW - 1 - tx) / (w / 12), dy = Math.min(ty, TH - 1 - ty) / (h / 6), d = Math.min(dx, dy), e = sstep(0.05, 0.11, d), pil = sstep(0.06, 0.30, d);   // d in inches
+          a[p] = (0.74 + 0.06 * gn[p]) * (1 - e) + e * (tone[r * 2 + c] - 0.05 * (1 - pil));
+          b[p] = 0.1 * (1 - e) + e * (0.45 + 0.40 * pil + 0.15 * wob[p]);
+        } }
+      return { a, b };
+    },
+    // pool water seen from above: bright caustic net over soft swell
+    water(w, h) {
+      const a = new Float32Array(w * h), c1 = fbm(w, h, 7, 7, 3, 0.45), c2 = fbm(w, h, 11, 11, 2, 0.5), sw = fbm(w, h, 3, 3, 2);
+      for (let p = 0; p < a.length; p++) { const r1 = ridge(c1[p]), r2 = ridge(c2[p]); a[p] = 0.66 + 0.10 * sw[p] + 0.24 * Math.pow(r1, 6) + 0.12 * Math.pow(r2, 8); }
+      return { a, b: null };
+    },
+    // shared low-frequency "macro" field used to break up repetition (see deRepeat)
+    macro(w, h) { const a = fbm(w, h, 4, 4, 5, 0.6); for (let p = 0; p < a.length; p++) a[p] = sstep(0.2, 0.8, a[p]); return { a, b: null }; }
+  };
+
+  // ---- canvas + texture plumbing ----
+  const MAXANI = renderer.capabilities.getMaxAnisotropy();
+  function cvs(arr, w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data;
+    for (let i = 0, j = 0; i < arr.length; i++, j += 4) { d[j] = d[j + 1] = d[j + 2] = arr[i] * 255; d[j + 3] = 255; } g.putImageData(im, 0, 0); return c; }
+  function ctex(c, ux, uy, ani) { const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / ux, 1 / uy); t.anisotropy = Math.min(ani || 4, MAXANI); return t; }   // POT canvas: mipmaps + trilinear are the defaults
+  // o: { rough, bs: bumpScale in FEET of relief, ani, macro: strength of the anti-repetition modulation }
+  function mkPBR(name, ux, uy, w, h, o) { const r = GEN[name](w, h), t = ctex(cvs(r.a, w, h), ux, uy, o.ani); t.encoding = T.sRGBEncoding;
+    t.pbr = { rough: o.rough, bump: r.b === 'same' ? t : r.b ? ctex(cvs(r.b, w, h), ux, uy, o.ani) : null, bs: o.bs || 0, macro: o.macro || 0 }; return t; }
+  const MACRO = ctex(cvs(GEN.macro(256, 256).a, 256, 256), 1, 1, 1);
+  // multiplies the albedo by two rotated, incommensurate samples of MACRO; needs no uv2 and works on Lambert, Phong and Standard
+  function deRepeat(m) { const u = m.userData.uMacro = { value: new T.Vector2(0.173, 0) };
+    m.onBeforeCompile = sh => { sh.uniforms.tMacro = { value: MACRO }; sh.uniforms.uMacro = u;
+      sh.fragmentShader = 'uniform sampler2D tMacro;\nuniform vec2 uMacro;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n#ifdef USE_UV\n vec2 mU = vUv * uMacro.x;\n float mN = texture2D( tMacro, mU ).g * 0.6 + texture2D( tMacro, vec2( mU.y, -mU.x ) * 2.71 + 0.37 ).g * 0.4;\n diffuseColor.rgb *= 1.0 + uMacro.y * ( mN * 2.0 - 1.0 );\n#endif'); };
+    m.customProgramCacheKey = () => 'macro'; }
+  // single place that binds a TEX entry to a material (use it in mat() and in the heat/swatch swap in scene_tail.js)
+  function applyTex(m, name) { const t = name ? TEX[name] : null, p = (t && t.pbr) || null, was = (m.map ? 1 : 0) + (m.bumpMap ? 2 : 0);
+    m.map = t; m.bumpMap = p ? p.bump : null; m.bumpScale = p ? p.bs : 1; m.roughness = p ? p.rough : (m.userData.r0 != null ? m.userData.r0 : 0.85); if (m.userData.uMacro) m.userData.uMacro.value.y = p ? p.macro : 0;
+    if (was !== (m.map ? 1 : 0) + (m.bumpMap ? 2 : 0)) m.needsUpdate = true; }
   const TEX = {
-    tile: mkTex(4.33, 4.33, 240, g => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = gray(228 + Math.round(rnd() * 22)); g.fillRect(i * 64, j * 64, 64, 64); } speck(g, 700, 212, 255, 2.5); grid(g, 4, 204, 2.5); }),
+    //                 name       ft/tile u, v   px w, h   roughness   relief(ft)  anisotropy  anti-repeat
+    tile:     mkPBR('tile',     4.333, 4.333, 512, 512, { rough: 0.35, bs: 0.020, ani: 8 }),
+    carpet:   mkPBR('carpet',   2.5,   2.5,   256, 256, { rough: 0.97, bs: 0.012, ani: 8, macro: 0.10 }),
+    paint:    mkPBR('paint',    2,     2,     256, 256, { rough: 0.88, bs: 0.004, ani: 4, macro: 0.03 }),
+    popcorn:  mkPBR('popcorn',  2.5,   2.5,   256, 256, { rough: 1.00, bs: 0.020, ani: 4 }),
+    stucco:   mkPBR('stucco',   6,     6,     512, 512, { rough: 0.95, bs: 0.025, ani: 4, macro: 0.06 }),
+    shingle:  mkPBR('shingle',  8,     3.75,  512, 512, { rough: 0.93, bs: 0.050, ani: 8, macro: 0.12 }),
+    concrete: mkPBR('concrete', 8,     8,     512, 512, { rough: 0.90, bs: 0.010, ani: 8, macro: 0.08 }),
+    deck:     mkPBR('deck',     5,     5,     512, 512, { rough: 0.85, bs: 0.012, ani: 8, macro: 0.05 }),
+    grass:    mkPBR('grass',    8,     8,     512, 512, { rough: 1.00, bs: 0.030, ani: 8, macro: 0.22 }),
+    quartz:   mkPBR('quartz',   6,     6,     512, 512, { rough: 0.22, ani: 4 }),
+    panel:    mkPBR('panel',    1.5,   3,     256, 512, { rough: 0.50, bs: 0.030, ani: 4 }),
+    subway:   mkPBR('subway',   1,     0.5,   256, 256, { rough: 0.12, bs: 0.008, ani: 4 }),
+    water:    mkPBR('water',    7,     7,     256, 256, { rough: 0.06, ani: 4 }),
     bigtile: mkTex(4, 4, 240, g => { for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = gray(232 + Math.round(rnd() * 16)); g.fillRect(i * 128, j * 128, 128, 128); } speck(g, 500, 220, 255, 3); grid(g, 2, 175, 2.5); }),
-    carpet: mkTex(3, 3, 205, g => speck(g, 11000, 140, 255, 2)),
-    stucco: mkTex(5, 5, 238, g => { speck(g, 2800, 208, 255, 4); speck(g, 1500, 222, 250, 2); }),
-    paint: mkTex(6, 6, 247, g => speck(g, 1600, 236, 255, 3)),
-    popcorn: mkTex(4, 4, 240, g => speck(g, 3800, 214, 255, 3)),
-    shingle: mkTex(3.2, 3.2, 200, g => { for (let r = 0; r < 8; r++) { let x = -rnd() * 60; while (x < 256) { const w = 40 + rnd() * 44; g.fillStyle = gray(150 + Math.round(rnd() * 85)); g.fillRect(x, r * 32, w - 1, 32); x += w; } g.fillStyle = gray(92); g.fillRect(0, r * 32 + 28, 256, 4); } speck(g, 2500, 120, 240, 2); }),
     seam: mkTex(1.4, 4, 240, g => { g.fillStyle = gray(150); g.fillRect(0, 0, 7, 256); g.fillStyle = gray(255); g.fillRect(7, 0, 4, 256); }),
-    concrete: mkTex(8, 8, 228, g => { speck(g, 2600, 198, 250, 6); speck(g, 1500, 210, 245, 2); grid(g, 1, 165, 4); }),
-    deck: mkTex(5, 5, 240, g => speck(g, 4500, 212, 255, 2)),
-    grass: mkTex(6, 6, 205, g => speck(g, 10000, 135, 255, 3)),
-    water: mkTex(7, 7, 222, g => { g.lineWidth = 3; for (let i = 0; i < 46; i++) { g.strokeStyle = i % 3 ? 'rgba(255,255,255,.55)' : 'rgba(0,0,0,.07)'; g.beginPath(); const x = rnd() * 256, y = rnd() * 256; g.moveTo(x, y); g.quadraticCurveTo(x + 30 - rnd() * 60, y + 30 - rnd() * 60, x + 50 - rnd() * 100, y + 50 - rnd() * 100); g.stroke(); } }),
-    quartz: mkTex(6, 6, 250, g => { g.lineWidth = 1.3; for (let i = 0; i < 9; i++) { g.strokeStyle = 'rgba(120,125,130,' + (0.25 + rnd() * 0.4) + ')'; g.beginPath(); let x = rnd() * 256, y = rnd() * 256; g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += 40 - rnd() * 80; y += 20 + rnd() * 50; g.lineTo(x, y); } g.stroke(); } }),
-    panel: mkTex(1.5, 3, 242, g => { g.strokeStyle = gray(168); g.lineWidth = 5; g.strokeRect(26, 18, 204, 220); g.strokeStyle = gray(255); g.lineWidth = 2; g.strokeRect(31, 23, 194, 210); g.fillStyle = gray(150); g.fillRect(0, 0, 256, 2); g.fillRect(0, 0, 2, 256); }),
     fence: mkTex(2, 2, 246, g => { g.fillStyle = gray(188); for (let i = 0; i < 4; i++) g.fillRect(i * 64, 0, 3, 256); }),
     gdoor: mkTex(4, 1.75, 244, g => { g.strokeStyle = gray(182); g.lineWidth = 5; g.strokeRect(14, 44, 100, 168); g.strokeRect(142, 44, 100, 168); g.fillStyle = gray(150); g.fillRect(0, 250, 256, 6); }),
-    subway: mkTex(1, 0.5, 250, g => { g.fillStyle = gray(178); g.fillRect(0, 0, 256, 5); g.fillRect(0, 126, 256, 5); g.fillRect(0, 0, 4, 128); g.fillRect(126, 128, 4, 128); }),
-    plank: mkTex(4, 4, 225, g => { for (let i = 0; i < 8; i++) { let y = -rnd() * 120; while (y < 256) { const l = 90 + rnd() * 120; g.fillStyle = gray(196 + Math.round(rnd() * 50)); g.fillRect(i * 32, y, 31, l - 1); y += l; } } g.fillStyle = gray(150); for (let i = 0; i < 8; i++) g.fillRect(i * 32 + 31, 0, 1.5, 256); speck(g, 900, 185, 245, 1.5); })
+    plank: mkTex(4, 4, 225, g => { for (let i = 0; i < 8; i++) { let y = -rnd() * 120; while (y < 256) { const l = 90 + rnd() * 120; g.fillStyle = gray(196 + Math.round(rnd() * 50)); g.fillRect(i * 32, y, 31, l - 1); y += l; } } g.fillStyle = gray(150); for (let i = 0; i < 8; i++) g.fillRect(i * 32 + 31, 0, 1.5, 256); speck(g, 900, 185, 245, 1.5); }),
   };
-  function uvFeet(g, w, h, d, ox, oy) { const uv = g.attributes.uv, dm = [[d, h, 0, 0], [d, h, 0, 0], [w, d, ox, oy], [w, d, ox, oy], [w, h, 0, 0], [w, h, 0, 0]]; for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * dm[f][0] + dm[f][2], uv.getY(i) * dm[f][1] + dm[f][3]); } }
+  function uvFeet(g, w, h, d, ox, oy) { const uv = g.attributes.uv, dm = [[d, h, oy, 0], [d, h, oy, 0], [w, d, ox, oy], [w, d, ox, oy], [w, h, ox, 0], [w, h, ox, 0]]; for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * dm[f][0] + dm[f][2], uv.getY(i) * dm[f][1] + dm[f][3]); } }
+  const ROUGH = { tile: 0.38, bigtile: 0.32, quartz: 0.22, subway: 0.25, plank: 0.5, panel: 0.6, gdoor: 0.6, seam: 0.45, water: 0.06 };
+  const ROUGHC = { appl: 0.4, ksink: 0.3, tub: 0.3, toilet: 0.3, lights: 0.5, trim: 0.65, idoor: 0.6, entry: 0.55, vanity: 0.6, cab: 0.6 };
   function mat(comp, color, o) {
     o = o || {}; const key = comp + '|' + color + '|' + (o.slot || '') + '|' + (o.shell ? 1 : 0) + '|' + (o.op || 1) + (o.dbl ? 'd' : '') + '|' + (o.tex || '');
     if (matIx[key]) return matIx[key];
-    const m = new T.MeshLambertMaterial({ color: color, side: o.dbl ? T.DoubleSide : T.FrontSide });
+    const op0 = o.op || 1, glassy = op0 < 1 && /window|slider|gblock|entry|shower/.test(comp);
+    const rough = o.r != null ? o.r : glassy ? 0.08 : (ROUGH[o.tex] || ROUGHC[comp] || 0.9);
+    const m = new T.MeshStandardMaterial({ color: lin(color), side: o.dbl ? T.DoubleSide : T.FrontSide, roughness: rough, metalness: o.mt != null ? o.mt : glassy ? 0.8 : 0 });
+    if (op0 >= 1) { m.polygonOffset = true; const ap = /^(trim|idoor|entry)$/.test(comp); m.polygonOffsetFactor = ap ? -1 : 1; m.polygonOffsetUnits = ap ? -2 : 1; }
+    const rr = o.tex && TEX[o.tex] && TEX[o.tex].pbr ? TEX[o.tex].pbr.rough : rough, envI = glassy ? 1.5 : rr < 0.5 ? 0.7 : 0.32; m.envMapIntensity = envI;
     const op = o.op || 1; if (op < 1) { m.transparent = true; m.opacity = op; m.depthWrite = false; }
-    if (o.tex) m.map = TEX[o.tex];
-    mats.push({ m, comp, base: color, slot: o.slot || null, shell: !!o.shell, op, tex: o.tex || null });
+    m.userData.r0 = rough; deRepeat(m); if (o.tex) applyTex(m, o.tex);
+    mats.push({ m, comp, base: color, slot: o.slot || null, shell: !!o.shell, op, tex: o.tex || null, env: envI });
     return (matIx[key] = m);
   }
   function reg(mesh, comp, label, grp, extra) {
     mesh.userData = Object.assign({ c: comp, l: label || '', g: grp || 'shell' }, extra || {});
     const g = grp || 'shell'; if (g !== 'ceil' && !(extra && extra.nopick)) mesh.castShadow = true; mesh.receiveShadow = true;
+    if (mesh.material && mesh.material.transparent) mesh.castShadow = false;
     G[g].add(mesh); picks.push(mesh); return mesh;
   }
   function box(X0, X1, Y0, Y1, h0, h1, m, comp, label, grp, extra) {
@@ -132,27 +328,37 @@
     else if (k.k === 'xdoor') pane(mEntry, 'entry', k.h0, k.h1, n);
     else if (k.k === 'entry') { pane(mEntry, 'entry', 0, 6.8, n); pane(mGlass, 'entry', 6.9, k.h1, 'Half-round transom over the front doors');
       const w = k.b - k.a, mo = mat('entry', '#dfe9ec', { dbl: true }); box((k.a + k.b) / 2 - 0.03, (k.a + k.b) / 2 + 0.03, k.c - 0.09, k.c + 0.09, 0, 6.8, mat('entry', '#b9bdbf', { shell: true }), 'entry', n);
-      [k.a + w / 4, k.a + 3 * w / 4].forEach(cx => [-0.085, 0.085].forEach(o => { const me = new T.Mesh(new T.CircleGeometry(1, 36), mo); me.scale.set(0.62, 2.35, 1); me.position.set(cx, 3.45, -(k.c + o)); reg(me, 'entry', 'Oval frosted glass in the front door', 'shell'); })); }
+      [k.a + w / 4, k.a + 3 * w / 4].forEach(cx => [-0.085, 0.085].forEach(o => { const me = new T.Mesh(new T.CircleGeometry(1, 36), mo); me.scale.set(0.62, 2.35, 1); me.position.set(cx, 3.45, -(k.c + o * 1.25)); reg(me, 'entry', 'Oval frosted glass in the front door', 'shell'); })); }
     if (k.arch && k.d === 'X') { const cx = (k.a + k.b) / 2, rx = (k.b - k.a) / 2 - 0.12, ry = Math.min(rx, k.h1 - k.arch - 0.12), sh = new T.Shape();
       sh.moveTo(k.a, k.arch); sh.lineTo(k.b, k.arch); sh.lineTo(k.b, k.h1 + 0.02); sh.lineTo(k.a, k.h1 + 0.02); sh.lineTo(k.a, k.arch);
       const hole = new T.Path(); hole.absellipse(cx, k.arch + 0.1, rx, ry, 0, Math.PI, false); hole.lineTo(cx + rx, k.arch + 0.1); sh.holes.push(hole);
-      const y1 = k.out < 0 ? k.c + 0.13 : k.c + 0.77, g = new T.ExtrudeGeometry(sh, { depth: 0.9, bevelEnabled: false, curveSegments: 24 }); g.translate(0, 0, -y1);
+      const y1 = k.out < 0 ? k.c + 0.10 : k.c + 0.77, g = new T.ExtrudeGeometry(sh, { depth: 0.9, bevelEnabled: false, curveSegments: 24 }); g.translate(0, 0, -y1);
       reg(new T.Mesh(g, mat('stucco', '#f1f1ed', { shell: true })), 'window', n, 'shell');
       box(k.a, k.b, k.c - 0.14, k.c + 0.14, k.arch - 0.02, k.arch + 0.12, mTrim, 'window', n, 'shell', { noedge: 1 });
       [Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4].forEach(an => { const me = new T.Mesh(new T.BoxGeometry(Math.min(rx, ry) * 0.98, 0.07, 0.08), mTrim); me.position.set(cx + Math.cos(an) * rx * 0.49, k.arch + 0.1 + Math.sin(an) * ry * 0.49, -k.c); me.rotation.z = an; reg(me, 'window', n, 'shell'); }); }
     if (k.k === 'sdoor') { if (k.d === 'X') box(k.a, k.b, k.c - 0.06, k.c + 0.06, 0, 6.8, mDoor, 'idoor', n); else box(k.c - 0.06, k.c + 0.06, k.a, k.b, 0, 6.8, mDoor, 'idoor', n); }
-    if (k.k === 'win' || k.k === 'obs') { const fr = (p, q, lo, hi, tt) => k.d === 'X' ? box(p, q, k.c - tt, k.c + tt, lo, hi, mTrim, 'window', n, 'shell', { noedge: 1 }) : box(k.c - tt, k.c + tt, p, q, lo, hi, mTrim, 'window', n, 'shell', { noedge: 1 }); fr(k.a, k.a + 0.14, k.h0, k.h1, 0.13); fr(k.b - 0.14, k.b, k.h0, k.h1, 0.13); fr(k.a, k.b, k.h0, k.h0 + 0.14, 0.13); fr(k.a, k.b, k.h1 - 0.14, k.h1, 0.13); if (k.h1 - k.h0 < 6) fr(k.a, k.b, (k.h0 + k.h1) / 2 - 0.06, (k.h0 + k.h1) / 2 + 0.06, 0.11); fr(k.a - 0.1, k.b + 0.1, k.h0 - 0.1, k.h0, 0.62); }
-    if (k.k === 'door' || k.k === 'cdoor' || k.k === 'sdoor') { const tr = (p, q, lo, hi) => k.d === 'X' ? box(p, q, k.c - 0.27, k.c + 0.27, lo, hi, mDoor, 'idoor', n, 'shell', { noedge: 1 }) : box(k.c - 0.27, k.c + 0.27, p, q, lo, hi, mDoor, 'idoor', n, 'shell', { noedge: 1 }); tr(k.a - 0.25, k.a, 0, 7.05); tr(k.b, k.b + 0.25, 0, 7.05); tr(k.a - 0.25, k.b + 0.25, 6.8, 7.05); }
+    if (k.k === 'win' || k.k === 'obs') { const fr = (p, q, lo, hi, tt) => k.d === 'X' ? box(p, q, k.c - tt, k.c + tt, lo, hi, mTrim, 'window', n, 'shell', { noedge: 1 }) : box(k.c - tt, k.c + tt, p, q, lo, hi, mTrim, 'window', n, 'shell', { noedge: 1 }); fr(k.a, k.a + 0.14, k.h0, k.h1, 0.13); fr(k.b - 0.14, k.b, k.h0, k.h1, 0.13); fr(k.a, k.b, k.h0, k.h0 + 0.14, 0.13); fr(k.a, k.b, k.h1 - 0.14, k.h1, 0.13); if (k.h1 - k.h0 < 6) fr(k.a, k.b, (k.h0 + k.h1) / 2 - 0.06, (k.h0 + k.h1) / 2 + 0.06, 0.11); fr(k.a - 0.1, k.b + 0.1, k.h0 - 0.1, k.h0 + 0.02, 0.62); }
+    if (k.k === 'door' || k.k === 'cdoor' || k.k === 'sdoor') { const tr = (p, q, lo, hi) => k.d === 'X' ? box(p, q, k.c - 0.27, k.c + 0.27, lo, hi, mDoor, 'idoor', n, 'shell', { noedge: 1 }) : box(k.c - 0.27, k.c + 0.27, p, q, lo, hi, mDoor, 'idoor', n, 'shell', { noedge: 1 }); tr(k.a - 0.25, k.a + 0.02, 0, 7.05); tr(k.b - 0.02, k.b + 0.25, 0, 7.05); tr(k.a - 0.25, k.b + 0.25, 6.78, 7.05); }
     if (k.k === 'cdoor') { const m2 = (k.a + k.b) / 2; if (k.d === 'X') { box(k.a, m2 - 0.02, k.c - 0.06, k.c + 0.06, 0, 6.8, mDoor, 'idoor', n); box(m2 + 0.02, k.b, k.c - 0.06, k.c + 0.06, 0, 6.8, mDoor, 'idoor', n); } else { box(k.c - 0.06, k.c + 0.06, k.a, m2 - 0.02, 0, 6.8, mDoor, 'idoor', n); box(k.c - 0.06, k.c + 0.06, m2 + 0.02, k.b, 0, 6.8, mDoor, 'idoor', n); } }
     else if (k.k === 'door') { const w = k.b - k.a; if (k.d === 'X') box(k.a, k.a + 0.12, k.c, k.c + w, 0, 6.7, mDoor, 'idoor', n); else box(k.c, k.c + w, k.a, k.a + 0.12, 0, 6.7, mDoor, 'idoor', n); }
+  }
+  const AOS = [];
+  // the part of a tall wall above 8 ft, as one seamless mesh whose top follows the roof slope
+  function upperWall(d, pos, t, a1, b1, lo, h1, top, m, comp, label, extra) {
+    const n = Math.max(1, Math.ceil((b1 - a1) / 1)), P = [], U = [], I = [];
+    const hAt = u => { let hh = h1; if (top) { const rh = d === 'X' ? roofH(u, pos) : roofH(pos, u); if (!isNaN(rh)) hh = Math.min(h1, rh - 0.5); } return Math.max(lo + 0.02, hh); };
+    [-1, 1].forEach(s => { const e = pos + s * t / 2, base = P.length / 3;
+      for (let i = 0; i <= n; i++) { const u = a1 + (b1 - a1) * i / n, hh = hAt(u); if (d === 'X') P.push(u, lo, -e, u, hh, -e); else P.push(e, lo, -u, e, hh, -u); U.push(u, lo, u, hh); }
+      for (let i = 0; i < n; i++) { const k = base + i * 2; if ((s > 0) === (d === 'X')) I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); else I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+    return reg(new T.Mesh(g, m), comp, label, 'shell', Object.assign({ noedge: 1 }, extra || {}));
   }
   function runWall(d, c, pos, a, b, t, m, comp, label, extra, HW) {
     HW = HW || WALLH; { const cap = (H.wallCap || []).find(w => w.d === d && Math.abs(w.c - c) < 0.9 && a >= w.a - 0.6 && b <= w.b + 0.6); if (cap) HW = Math.min(HW, cap.h); }
     const K = H.cuts.filter(k => k.d === d && Math.abs(k.c - c) < 0.9 && k.b > a + 0.05 && k.a < b - 0.05).sort((p, q) => p.a - q.a);
-    const emitB = (p, q, lo, hi, ne) => { if (q - p < 0.03 || hi - lo < 0.03) return; if (lo === 0 && comp === 'ipaint' && hi > 1 && q - p > 0.25) { const bt = t / 2 + 0.05; if (d === 'X') box(p, q, pos - bt, pos + bt, 0.04, 0.36, mTrim, 'trim', 'Baseboard', 'shell', { noedge: 1 }); else box(pos - bt, pos + bt, p, q, 0.04, 0.36, mTrim, 'trim', 'Baseboard', 'shell', { noedge: 1 }); } const ex = ne ? Object.assign({ noedge: 1 }, extra || {}) : extra; if (d === 'X') box(p, q, pos - t / 2, pos + t / 2, lo, hi, m, comp, label, 'shell', ex); else box(pos - t / 2, pos + t / 2, p, q, lo, hi, m, comp, label, 'shell', ex); };
+    const emitB = (p, q, lo, hi, ne) => { if (q - p < 0.03 || hi - lo < 0.03) return; if (lo === 0 && hi > 1 && comp === 'ipaint') AOS.push([d, pos, p, q, t]); if (lo === 0 && comp === 'ipaint' && hi > 1 && q - p > 0.25) { const bt = t / 2 + 0.05; if (d === 'X') box(p + 0.01, q - 0.01, pos - bt, pos + bt, 0.04, 0.36, mTrim, 'trim', 'Baseboard', 'shell', { noedge: 1 }); else box(pos - bt, pos + bt, p + 0.01, q - 0.01, 0.04, 0.36, mTrim, 'trim', 'Baseboard', 'shell', { noedge: 1 }); } const ex = ne ? Object.assign({ noedge: 1 }, extra || {}) : extra; if (d === 'X') box(p, q, pos - t / 2, pos + t / 2, lo, hi, m, comp, label, 'shell', ex); else box(pos - t / 2, pos + t / 2, p, q, lo, hi, m, comp, label, 'shell', ex); };
     const solid = (a1, b1, h0, h1) => { if (b1 - a1 < 0.03 || h1 - h0 < 0.03) return; if (HW <= 9.01 || h1 <= 8) { emitB(a1, b1, h0, h1); return; }
-      emitB(a1, b1, h0, 8); const lo = Math.max(h0, 8), n = Math.max(1, Math.ceil((b1 - a1) / 2)), top = h1 >= HW - 0.01;
-      for (let s = 0; s < n; s++) { const p = a1 + (b1 - a1) * s / n, q = a1 + (b1 - a1) * (s + 1) / n, mid = (p + q) / 2; let hh = h1; if (top) { const rh = d === 'X' ? roofH(mid, pos) : roofH(pos, mid); if (!isNaN(rh)) hh = Math.min(h1, rh - 0.5); } emitB(p, q, lo, hh, true); } };
+      emitB(a1, b1, h0, 8); upperWall(d, pos, t, a1, b1, Math.max(h0, 8), h1, h1 >= HW - 0.01, m, comp, label, extra); };
     let cur = a;
     K.forEach(k => { const ka = Math.max(k.a, a), kb = Math.min(k.b, b); if (ka > cur) solid(cur, ka, 0, HW); if (k.h0 > 0) solid(ka, kb, 0, k.h0); if (k.h1 < HW) solid(ka, kb, k.h1, HW); infill(k); cur = Math.max(cur, kb); });
     solid(cur, b, 0, HW);
@@ -162,7 +368,7 @@
     for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const X = x0 + (x1 - x0) * i / nx, Y = y0 + (y1 - y0) * j / ny, rh = roofH(X, Y); pos.push(X, isNaN(rh) ? ch : Math.min(ch, rh - 0.9), -Y); uv.push(X, Y); }
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, e = c + 1; idx.push(a, b, c, b, e, c); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    const cm = mat('framing', '#f2f2ee', { shell: true, tex: 'popcorn', dbl: true }); cm.emissive.setHex(0x4a4a48);
+    const cm = mat('framing', '#f2f2ee', { shell: true, tex: 'popcorn', dbl: true }); cm.emissive.setHex(0x2a2a29).convertSRGBToLinear();
     return reg(new T.Mesh(g, cm), 'framing', label, 'ceil', { room: id });
   }
 
@@ -173,7 +379,8 @@
     const sg = new T.ExtrudeGeometry(sh, { depth: 0.33, bevelEnabled: false }); sg.rotateX(-Math.PI / 2); sg.translate(0, -0.34, 0);
     reg(new T.Mesh(sg, mat('slab', '#b9b7b0', { shell: true, tex: 'concrete' })), 'slab', 'Concrete slab', 'shell');
     const floorCol = { tile: '#ece7dc', carpet: '#7d6a58', concrete: '#a9a9a4' }, floorComp = { tile: 'tile', carpet: 'carpet', concrete: 'slab' };
-    const mWall = mat('ipaint', '#dbe0dd', { shell: true, slot: 'walls', tex: 'paint' }), floorTex = { tile: 'tile', carpet: 'carpet', concrete: 'concrete' };
+    const mWall = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' }), floorTex = { tile: 'tile', carpet: 'carpet', concrete: 'concrete' };
+    const WREQ = [];
     H.rooms.forEach(r => {
       const [id, name, x0, x1, y0, y1, fl, ch, note] = r, area = (x1 - x0) * (y1 - y0);
       const slot = id.indexOf('garage') === 0 ? null : 'floor:' + id;
@@ -182,24 +389,26 @@
       if (id.indexOf('garage') !== 0) { Q.floor[id] = { fl, area }; Q.perim += 2 * (x1 - x0 + y1 - y0); Q.wallArea += 2 * (x1 - x0 + y1 - y0) * Math.min(ch, 9.5); }
       // interior walls on the four sides, skipped where the side is the exterior envelope
       const sides = [['X', y0, -1, x0, x1, (x0 + x1) / 2, y0 - 0.5], ['X', y1, 1, x0, x1, (x0 + x1) / 2, y1 + 0.5], ['Y', x0, -1, y0, y1, x0 - 0.5, (y0 + y1) / 2], ['Y', x1, 1, y0, y1, x1 + 0.5, (y0 + y1) / 2]];
-      sides.forEach(s => { if (!inside(s[5], s[6])) return; runWall(s[0], s[1], s[1] + s[2] * 0.2, s[3] - 0.2, s[4] + 0.2, 0.4, mWall, 'ipaint', 'Interior wall', { slot: 'walls' }, Math.max(8, ch)); });
+      sides.forEach(s => { if (!inside(s[5], s[6])) return; WREQ.push([s[0], s[1], s[1] + s[2] * 0.2, s[3] - 0.2, s[4] + 0.2, Math.max(8, ch)]); });
       roomLabels.push({ id, name: name.replace(' (central hall)', '').replace(' (unconfirmed)', '').replace(' (inferred)', '').replace(' (entry side)', '').replace(' (end)', '').replace(' (pool bath)', '').replace(' (2 car)', ''), X: (x0 + x1) / 2, Y: (y0 + y1) / 2, w: x1 - x0, d: y1 - y0, area: area });
     });
+    // interior walls: tallest first, and a wall that another room already drew in the same place is skipped
+    { const done = []; WREQ.sort((p, q) => q[5] - p[5]).forEach(w => { if (done.some(e => e[0] === w[0] && Math.abs(e[2] - w[2]) < 0.06 && e[3] <= w[3] + 0.45 && e[4] >= w[4] - 0.45)) return; done.push(w); runWall(w[0], w[1], w[2], w[3], w[4], 0.4, mWall, 'ipaint', 'Interior wall', { slot: 'walls' }, w[5]); }); }
     // angled and free-standing walls
     (H.segs || []).forEach(sg => {
       const dx = sg.q[0] - sg.p[0], dy = sg.q[1] - sg.p[1], L = Math.hypot(dx, dy), ang = Math.atan2(dy, dx), ux = dx / L, uy = dy / L, t = 0.4, ex = { slot: 'walls' };
       const piece = (a, b, lo, hi, m, comp, lab, tt, e2) => { if (b - a < 0.03 || hi - lo < 0.03) return; const c = (a + b) / 2; boxR(sg.p[0] + ux * c, sg.p[1] + uy * c, b - a, tt || t, lo, hi, ang, m || mWall, comp || 'ipaint', lab || 'Interior wall (angled)', 'shell', e2 || ex); };
       if (sg.door) { piece(-0.2, sg.door[0] - 0.25, 0.04, 0.36, mTrim, 'trim', 'Baseboard', t + 0.1, {}); piece(sg.door[1] + 0.25, L + 0.2, 0.04, 0.36, mTrim, 'trim', 'Baseboard', t + 0.1, {}); } else piece(-0.2, L + 0.2, 0.04, 0.36, mTrim, 'trim', 'Baseboard', t + 0.1, {});
-      if (sg.door) { const [a, b] = sg.door; piece(-0.2, a, 0, sg.h); piece(b, L + 0.2, 0, sg.h); piece(a, b, 6.8, sg.h); piece(a - 0.25, a, 0, 7.05, mDoor, 'idoor', sg.n, t + 0.14, {}); piece(b, b + 0.25, 0, 7.05, mDoor, 'idoor', sg.n, t + 0.14, {}); piece(a - 0.25, b + 0.25, 6.8, 7.05, mDoor, 'idoor', sg.n, t + 0.14, {});
+      if (sg.door) { const [a, b] = sg.door; piece(-0.2, a, 0, sg.h); piece(b, L + 0.2, 0, sg.h); piece(a, b, 6.8, sg.h); piece(a - 0.25, a + 0.02, 0, 7.05, mDoor, 'idoor', sg.n, t + 0.14, {}); piece(b - 0.02, b + 0.25, 0, 7.05, mDoor, 'idoor', sg.n, t + 0.14, {}); piece(a - 0.25, b + 0.25, 6.78, 7.05, mDoor, 'idoor', sg.n, t + 0.14, {});
         const leaf = (hinge, len, sw) => { const hx = sg.p[0] + ux * hinge, hy = sg.p[1] + uy * hinge, la = ang + sw; boxR(hx + Math.cos(la) * len / 2, hy + Math.sin(la) * len / 2, len, 0.12, 0, 6.7, la, mDoor, 'idoor', sg.n, 'shell'); };
         if (sg.dbl) { leaf(a, (b - a) / 2, 1.9); leaf(b, (b - a) / 2, Math.PI - 1.9); } else leaf(a, b - a, 1.75); }
-      else { piece(-0.2, L + 0.2, 0, sg.h); if (sg.panel) piece(sg.panel[0], sg.panel[1], 0, 6.7, mDoor, 'idoor', sg.n, t + 0.1, {}); }
+      else { piece(-0.2, L + 0.2, 0, sg.h); if (sg.panel) piece(sg.panel[0], sg.panel[1], 0, 6.7, mDoor, 'idoor', sg.n, t + 0.16, {}); }
     });
-    (H.patches || []).forEach(p => prism(p.pts, 0.04, 0.062, mat(floorComp[p.fl], floorCol[p.fl], { shell: true, slot: 'floor:' + p.room, tex: floorTex[p.fl] }), floorComp[p.fl], 'Floor', 'shell', { room: p.room, slot: 'floor:' + p.room, nopick: 0 }));
-    (H.patches || []).filter(p => p.ceil).forEach(p => prism(p.pts, p.ceil, p.ceil + 0.05, mat('framing', '#f2f2ee', { shell: true, tex: 'popcorn' }), 'framing', 'Ceiling', 'ceil', { room: p.room }));
+    (H.patches || []).forEach(p => prism(p.pts, 0.04, 0.08, mat(floorComp[p.fl], floorCol[p.fl], { shell: true, slot: 'floor:' + p.room, tex: floorTex[p.fl] }), floorComp[p.fl], 'Floor', 'shell', { room: p.room, slot: 'floor:' + p.room, nopick: 0 }));
+    (H.patches || []).filter(p => p.ceil).forEach(p => prism(p.pts, p.ceil + 0.012, p.ceil + 0.06, mat('framing', '#f2f2ee', { shell: true, tex: 'popcorn', dbl: true }), 'framing', 'Ceiling', 'ceil', { room: p.room }));
     (H.solids || []).forEach(q => prism(q.pts, 0, q.h, mWall, 'ipaint', q.n, 'shell', { slot: 'walls' }));
     // exterior walls
-    const mEx = mat('stucco', '#f4f4f0', { shell: true, slot: 'exterior', tex: 'stucco' }), mLine = mat('ipaint', '#dbe0dd', { shell: true, slot: 'walls', tex: 'paint' }); let per = 0;
+    const mEx = mat('stucco', '#f4f4f0', { shell: true, slot: 'exterior', tex: 'stucco' }), mLine = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' }); let per = 0;
     const norms = [];
     env.forEach((p, i) => {
       const q = env[(i + 1) % env.length], t = 0.75;
@@ -236,7 +445,8 @@
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const X = x0 + i * s, Y = y0 + j * s, ha = roofH(X, Y), hb = roofH(X + s, Y), hc = roofH(X, Y + s), hd = roofH(X + s, Y + s); if (isNaN(ha) || isNaN(hb) || isNaN(hc) || isNaN(hd)) continue;
       const alongY = Math.abs(hc - ha) + Math.abs(hd - hb) >= Math.abs(hb - ha) + Math.abs(hd - hc), q = [[X, ha, Y], [X + s, hb, Y], [X, hc, Y + s], [X + s, hb, Y], [X + s, hd, Y + s], [X, hc, Y + s]];
-      q.forEach(p => { pos.push(p[0], p[1], -p[2]); if (alongY) uv.push(p[0], p[2] * 1.083); else uv.push(p[2], p[0] * 1.083); });
+      const sgn = alongY ? (hc + hd >= ha + hb ? 1 : -1) : (hb + hd >= ha + hc ? 1 : -1);
+      q.forEach(p => { pos.push(p[0], p[1], -p[2]); if (alongY) uv.push(p[0], sgn * p[2] * 1.083); else uv.push(p[2], sgn * p[0] * 1.083); });
       va.set(X, ha, -Y); vb.set(X + s, hb, -Y); vc.set(X, hc, -Y - s); area += vb.sub(va).cross(vc.sub(va)).length();
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
@@ -255,7 +465,7 @@
     const cab = mat('cab', '#b3ab9c', { shell: true, slot: 'cab', tex: 'panel' }), ctr = mat('counter', '#f1f0ec', { shell: true, slot: 'counter', tex: 'quartz' }), ap = mat('appl', '#fbfbf9', { shell: true });
     const f = 'fix', cs = { slot: 'cab' }, ts = { slot: 'counter' };
     // Kitchen, traced from the tour's top-down scan and checked against the video.
-    const spl = mat('splash', '#fafafa', { shell: true, tex: 'subway' }), hw = mat('ipaint', '#dbe0dd', { shell: true, slot: 'walls', tex: 'paint' }), ws = { slot: 'walls' };
+    const spl = mat('splash', '#fafafa', { shell: true, tex: 'subway' }), hw = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' }), ws = { slot: 'walls' };
     // south wall, east to west: pantry, refrigerator, counter, range, counter to the corner
     box(20.1, 22.5, 13.4, 16.3, 0, 8, hw, 'ipaint', 'Pantry closet', f, ws); box(22.5, 22.6, 13.7, 16.1, 0, 6.7, mDoor, 'idoor', 'Pantry door', f);
     box(20.1, 22.9, 16.45, 19.4, 0, 5.8, ap, 'appl', 'Side-by-side refrigerator', f);
@@ -302,7 +512,7 @@
 
   // ---------- built-in details seen in the video ----------
   (function buildDetails() {
-    const wht = mat('trim', '#f8f8f4', { shell: true }), mir = mat('trim', '#c9dde4', { shell: true }), lt = mat('lights', '#3b3531', { shell: true }), glow = mat('lights', '#fff3d2', { shell: true }), wire = mat('trim', '#fdfdfb', { op: 0.55 }), f = 'fix';
+    const wht = mat('trim', '#f8f8f4', { shell: true }), mir = mat('trim', '#c9dde4', { shell: true }), lt = mat('lights', '#3b3531', { shell: true }), glow = (() => { const g2 = mat('lights', '#fff3d2', { shell: true }); g2.emissive.set('#ffe9bd').convertSRGBToLinear(); g2.emissiveIntensity = 0.9; return g2; })(), wire = mat('trim', '#fdfdfb', { op: 0.55 }), f = 'fix';
     const chAt = (X, Y, ch) => { const rh = roofH(X, Y); return isNaN(rh) ? ch : Math.min(ch, rh - 0.9); };
     function fan(X, Y, ch, drop, lab) { const c = chAt(X, Y, ch), hb = c - drop; cyl(X, Y, hb, c, 0.05, lt, 'lights', lab, f); cyl(X, Y, hb - 0.45, hb, 0.4, lt, 'lights', lab, f); cyl(X, Y, hb - 0.75, hb - 0.45, 0.3, glow, 'lights', lab, f);
       for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; boxR(X + Math.cos(a) * 1.35, Y + Math.sin(a) * 1.35, 1.9, 0.45, hb - 0.25, hb - 0.2, a, lt, 'lights', lab, f); } }
@@ -314,7 +524,7 @@
     function dome(X, Y, ch, drop, lab) { const c = chAt(X, Y, ch), hb = c - drop; cyl(X, Y, hb, c, 0.03, lt, 'lights', lab, f); const me = new T.Mesh(new T.CylinderGeometry(0.1, 0.62, 0.45, 20), mat('lights', '#a9adae', { shell: true })); me.position.set(X, hb - 0.22, -Y); reg(me, 'lights', lab, f); cyl(X, Y, hb - 0.5, hb - 0.4, 0.2, glow, 'lights', lab, f); }
     chand(26, 6.8, 11, 3, 'Dining room chandelier, five arms'); chand(35.8, 8.6, 11, 2.2, 'Foyer chandelier, five arms'); dome(26.8, 16.2, 12.5, 4.6, 'Dome pendant over the nook');
     // plant shelf: the gallery's north wall stops at about 8 ft 6 in.; a ledge runs back to a taller wall behind it
-    const pw = mat('ipaint', '#dbe0dd', { shell: true, slot: 'walls', tex: 'paint' });
+    const pw = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' });
     box(36.9, 39.05, 18.3, 29.5, 8.3, 8.5, pw, 'ipaint', 'Plant shelf above the gallery doors', 'shell', { slot: 'walls' });
     for (let y = 18.3; y < 29.45; y += 1.6) { const y2 = Math.min(29.5, y + 1.6), rh = roofH(39, (y + y2) / 2), tp = isNaN(rh) ? 12 : Math.min(12.6, rh - 0.5); box(38.9, 39.1, y, y2, 8.5, tp, pw, 'ipaint', 'Wall behind the plant shelf', 'shell', { slot: 'walls', noedge: 1 }); }
     [18.3, 29.5].forEach(y => { const rh = roofH(38, y); box(36.9, 39.1, y - 0.1, y + 0.1, 8.5, isNaN(rh) ? 12 : Math.min(12.6, rh - 0.5), pw, 'ipaint', 'End of the plant shelf recess', 'shell', { slot: 'walls', noedge: 1 }); });
@@ -322,15 +532,15 @@
     // primary shower: tiled walls with an accent band, half wall with glass toward the vanity, framed glass door on the front
     const stile = mat('shower', '#f3f1ea', { shell: true, tex: 'tile' }), band = mat('shower', '#d9c7a6', { shell: true }), chrome = mat('shower', '#b4babe', { shell: true }), sg = mat('shower', '#e3edf0', { op: 0.6 });
     box(58.82, 58.9, 47.6, 50.8, 0.3, 4, stile, 'shower', 'Shower wall tile', f); box(55.6, 58.9, 50.72, 50.8, 0.3, 4, stile, 'shower', 'Shower wall tile', f); box(58.82, 58.9, 47.6, 50.8, 6.6, 7.4, stile, 'shower', 'Shower wall tile', f); box(55.6, 58.9, 50.72, 50.8, 6.6, 7.4, stile, 'shower', 'Shower wall tile', f);
-    box(58.8, 58.9, 47.6, 50.8, 3.55, 3.85, band, 'shower', 'Accent tile band', f); box(55.6, 58.9, 50.7, 50.8, 3.55, 3.85, band, 'shower', 'Accent tile band', f);
+    box(58.76, 58.9, 47.6, 50.8, 3.55, 3.85, band, 'shower', 'Accent tile band', f); box(55.6, 58.9, 50.66, 50.8, 3.55, 3.85, band, 'shower', 'Accent tile band', f);
     box(55.42, 55.72, 47.6, 50.8, 0, 3.4, stile, 'shower', 'Tiled half wall between the vanity and the shower', f); box(55.54, 55.6, 47.6, 50.8, 3.4, 6.6, sg, 'shower', 'Glass above the half wall', f);
     box(55.6, 58.9, 47.57, 47.63, 0.3, 6.6, sg, 'shower', 'Shower door and fixed panel, obscure glass', f);
     [55.55, 57.2, 58.85].forEach(x => box(x - 0.04, x + 0.04, 47.55, 47.65, 0.3, 6.65, chrome, 'shower', 'Shower door frame', f)); box(55.5, 58.9, 47.55, 47.65, 6.6, 6.7, chrome, 'shower', 'Shower door frame', f); box(55.5, 55.64, 47.6, 50.8, 6.6, 6.7, chrome, 'shower', 'Shower door frame', f);
     cyl(58.7, 49.2, 6.2, 6.3, 0.18, chrome, 'shower', 'Shower head', f);
     // mirrors and light bars over the vanities
-    box(38.6, 42.1, 29.06, 29.12, 3.2, 6.4, mir, 'trim', 'Bath 3 mirror', f); box(39.2, 41.5, 28.85, 29.1, 6.7, 7, glow, 'lights', 'Bath 3 light bar', f);
+    box(38.6, 42.1, 29.12, 29.22, 3.2, 6.4, mir, 'trim', 'Bath 3 mirror', f); box(39.2, 41.5, 28.85, 29.1, 6.7, 7, glow, 'lights', 'Bath 3 light bar', f);
     box(19.26, 19.32, 35.6, 38.2, 3.2, 6.4, mir, 'trim', 'Bath 4 mirror', f); box(19.05, 19.3, 36, 37.8, 6.7, 7, glow, 'lights', 'Bath 4 light bar', f);
-    box(58.86, 58.92, 30.5, 34.2, 3.2, 6.4, mir, 'trim', 'Primary tub bath mirror', f); box(58.65, 58.9, 31.2, 33.5, 6.7, 7, glow, 'lights', 'Primary tub bath light bar', f);
+    box(58.8, 58.9, 30.5, 34.2, 3.2, 6.4, mir, 'trim', 'Primary tub bath mirror', f); box(58.65, 58.9, 31.2, 33.5, 6.7, 7, glow, 'lights', 'Primary tub bath light bar', f);
     box(50.6, 53.3, 50.72, 50.78, 3.2, 6.4, mir, 'trim', 'Primary shower bath mirror', f); box(51, 52.9, 50.5, 50.75, 6.7, 7, glow, 'lights', 'Primary shower bath light bar', f);
     // walk-in closet: wire shelving on both long walls, access panel high on the end wall
     box(52.95, 54.15, 36.4, 43.5, 5.6, 5.66, wire, 'trim', 'Wire closet shelving', f); box(57.75, 58.95, 35.4, 43.8, 5.6, 5.66, wire, 'trim', 'Wire closet shelving', f);
@@ -340,7 +550,7 @@
     box(0.3, 12.8, 17.8, 19, 5.6, 5.66, wire, 'trim', 'Wire closet shelving', f); box(0.3, 11.1, 32.7, 33.9, 5.6, 5.66, wire, 'trim', 'Wire closet shelving', f);
     box(0.1, 0.9, 22.3, 25.3, 5.5, 5.57, wht, 'trim', 'Wall shelf, Bedroom 3', f);
     // chair rail in the nook
-    box(25.5, 32, 13.55, 13.66, 2.9, 3.08, wht, 'trim', 'Chair rail', f); box(31.94, 32.05, 13.6, 18.5, 2.9, 3.08, wht, 'trim', 'Chair rail', f);
+    box(25.5, 32.2, 13.38, 13.48, 2.9, 3.08, wht, 'trim', 'Chair rail', f); box(32.12, 32.22, 13.4, 18.5, 2.9, 3.08, wht, 'trim', 'Chair rail', f);
     // tray ceiling in the primary bedroom: lower border around a raised centre
     const tr = mat('framing', '#f2f2ee', { shell: true, tex: 'popcorn' });
     [[38.2, 52.2, 30.3, 32], [38.2, 52.2, 44.5, 46.2], [38.2, 39.9, 32, 44.5], [50.5, 52.2, 32, 44.5]].forEach(q => box(q[0], q[1], q[2], q[3], 8.3, 9.5, tr, 'framing', 'Tray ceiling border, primary bedroom', 'ceil'));
@@ -351,7 +561,7 @@
   // ---------- fireplace and chimney ----------
   (function buildFire() {
     const fx = 37.5, fy = 39.4, rh = roofH(fx, fy), top = rh + 4.8, ceil = Math.min(12.3, rh - 1);
-    const steel = mat('firebox', '#2d2f31'), tilem = mat('firebox', '#ddd6c6', { shell: true, tex: 'tile' }), fr = mat('ipaint', '#dbe0dd', { shell: true, slot: 'walls', tex: 'paint' });
+    const steel = mat('firebox', '#2d2f31'), tilem = mat('firebox', '#ddd6c6', { shell: true, tex: 'tile' }), fr = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' });
     box(36.5, 38.5, 37.4, 41.4, 0.35, 3.9, steel, 'firebox', 'Firebox: see-through factory-built unit', 'fire');
     box(36.44, 36.5, 37.6, 41.2, 0.6, 2.9, mat('firebox', '#f2a03d', { op: 0.35 }), 'firebox', 'Glass doors, family room side', 'fire');
     box(38.5, 38.56, 37.6, 41.2, 0.6, 2.9, mat('firebox', '#f2a03d', { op: 0.35 }), 'firebox', 'Glass doors, bedroom side', 'fire');
@@ -359,7 +569,7 @@
     const wht = mat('trim', '#f8f8f4', { shell: true });
     box(35.9, 36.45, 36.7, 37.55, 0, 4.3, tilem, 'firebox', 'Tile surround', 'shell'); box(35.9, 36.45, 41.25, 42.1, 0, 4.3, tilem, 'firebox', 'Tile surround', 'shell');
     box(35.9, 36.45, 37.55, 41.25, 0, 0.6, tilem, 'firebox', 'Tile surround', 'shell'); box(35.9, 36.45, 37.55, 41.25, 2.95, 4.3, tilem, 'firebox', 'Tile surround', 'shell');
-    box(35.92, 37.3, 36.68, 36.76, 0, 4.3, wht, 'trim', 'Side of the fireplace box', 'shell'); box(35.92, 37.3, 42.04, 42.12, 0, 4.3, wht, 'trim', 'Side of the fireplace box', 'shell');
+    box(35.92, 37.3, 36.64, 36.76, 0, 4.3, wht, 'trim', 'Side of the fireplace box', 'shell'); box(35.92, 37.3, 42.04, 42.16, 0, 4.3, wht, 'trim', 'Side of the fireplace box', 'shell');
     box(35.7, 37.3, 36.5, 42.3, 4.05, 4.3, wht, 'trim', 'Mantel, family room side', 'shell'); box(35.45, 37.3, 36.3, 42.5, 4.3, 4.72, wht, 'trim', 'Mantel, family room side', 'shell');
     box(36.85, 37.3, 36.7, 42.1, 4.72, ceil, fr, 'framing', 'Chimney chase above the mantel, family room side', 'shell');
     // built-in shelves between the fireplace and the sliders: two open shelves, front corner clipped toward the fireplace
@@ -466,6 +676,30 @@
   // ---------- edge lines (architectural read) ----------
   const edgeMat = new T.LineBasicMaterial({ color: 0x1c2a32, transparent: true, opacity: 0.22, depthWrite: false });
   const walkAmb = new T.AmbientLight(0xffffff, 0); scene.add(walkAmb);
+  edgeMat.toneMapped = false; edgeMat.userData.lin = 1; edgeMat.color.convertSRGBToLinear();
+  // contact shading where interior walls meet the floor: one merged mesh of soft dark strips
+  const contact = (function buildContact() {
+    const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 64, 0, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,.42)'); gr.addColorStop(0.35, 'rgba(0,0,0,.13)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
+    const P = [], U = [], I = []; let n = 0; const w = 0.95, hh = 0.092;
+    AOS.forEach(([d, pos, p, q, t]) => [-1, 1].forEach(s => { const e0 = pos + s * t / 2, e1 = e0 + s * w, mid = (p + q) / 2;
+      if (!(d === 'X' ? inside(mid, e1) : inside(e1, mid))) return;
+      (d === 'X' ? [[p, e0], [q, e0], [q, e1], [p, e1]] : [[e0, p], [e0, q], [e1, q], [e1, p]]).forEach((v, i) => { P.push(v[0], hh, -v[1]); U.push(0.5, i < 2 ? 0 : 1); });
+      I.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; }));
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); geo.setIndex(I);
+    const me = new T.Mesh(geo, new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), color: 0x000000, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    me.material.userData.lin = 1; me.renderOrder = 1; G.shell.add(me); return me;
+  })();
+  // warm lights at the fixtures for walk mode; a small pool that follows the camera to the nearest fixtures
+  const FIXL = [[28.5, 38, 8.4, 2.1, 22], [45.3, 38.3, 8.0, 1.7, 18], [26, 6.8, 7.6, 1.7, 18], [35.8, 8.6, 8.4, 1.6, 18], [26.8, 16.2, 7.5, 1.4, 14], [24, 24, 9, 1.5, 16], [34.5, 22, 9, 1.3, 16],
+    [40.35, 28.4, 6.6, 1.0, 10], [18.6, 36.9, 6.6, 1.0, 10], [58.2, 32.35, 6.6, 1.0, 10], [51.95, 50.1, 6.6, 1.0, 10], [6.5, 26.8, 7.4, 1.3, 15], [6.9, 40.6, 7.4, 1.3, 15], [48.7, 18.6, 7.4, 1.3, 15], [48, 6, 9, 1.4, 18], [16.5, 25, 7.4, 1.1, 11], [10, 8, 8.2, 1.3, 20], [56, 39.5, 7.4, 1.0, 11], [15.5, 31, 7.4, 1.0, 11]];
+  const walkL = new T.Group(); walkL.visible = false; scene.add(walkL);
+  const lpool = []; for (let i = 0; i < (LOW ? 3 : 6); i++) { const p = new T.PointLight(lin(0xfff0dc), 0, 18, 2); lpool.push(p); walkL.add(p); }
+  const skyL = new T.SpotLight(lin(0xdcebff), 1.8, 18, 0.95, 1, 1); skyL.position.set(29, 12, -42.5); skyL.target.position.set(29, 0, -42.5); walkL.add(skyL); walkL.add(skyL.target);
+  const winL = new T.PointLight(lin(0xe6f0ff), 1.1, 17, 2); winL.position.set(29, 5, -43.5); walkL.add(winL);
+  function aimLights() { const c = cam.position;
+    FIXL.map(f => [f, (f[0] - c.x) * (f[0] - c.x) + (f[1] + c.z) * (f[1] + c.z)]).sort((a, b) => a[1] - b[1]).slice(0, lpool.length)
+      .forEach((q, i) => { const f = q[0]; lpool[i].position.set(f[0], f[2], -f[1]); lpool[i].intensity = f[3] * 0.8; lpool[i].distance = f[4]; }); }
   const edgeLines = ['shell', 'fix'].map(k => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(EDGE[k], 3)); const l = new T.LineSegments(g, edgeMat); l.renderOrder = 2; G[k].add(l); return l; });
 
   // ---------- ages and status ----------
@@ -489,19 +723,22 @@
       if (c && c.prev && st.asOf < c.prev.until) col = c.prev.color;
       const sw = e.slot && fut ? swapFor(e.slot) : null; if (sw) col = sw.color;
       if (st.heat && c) col = STAT[info(e.comp).status][1];
-      e.m.color.set(col); const tx = st.heat ? null : (sw && sw.tex) || e.tex, mp = tx ? TEX[tx] : null; if (e.m.map !== mp) e.m.map = mp;
+      e.m.color.set(col).convertSRGBToLinear(); e.m.envMapIntensity = e.env * (st.view === 'walk' ? 0.3 : 1); const tx = st.heat ? null : (sw && sw.tex) || e.tex; if ((e.m.map || null) !== (tx ? TEX[tx] : null)) applyTex(e.m, tx);
       const g = ghost && e.shell, op = g ? Math.min(e.op, 0.09) : e.op;
       e.m.transparent = op < 1; e.m.opacity = op; e.m.depthWrite = op >= 1;
       e.m.clippingPlanes = cut && e.shell ? [CUT] : null; e.m.needsUpdate = true;
     });
     edgeMat.clippingPlanes = cut ? [CUT] : null; edgeMat.opacity = ghost ? 0.13 : 0.22; edgeMat.needsUpdate = true;
+    renderer.toneMapping = st.heat ? T.NoToneMapping : T.ACESFilmicToneMapping; if (contact) contact.visible = !ghost && !st.heat;
     sun.castShadow = !ghost; renderer.shadowMap.needsUpdate = true; touch();
   }
   function refreshLayers() {
     const walk = st.view === 'walk';
     G.roof.visible = walk || st.walls === 'solid' || st.walls === 'ghost';
     G.ceil.visible = walk; edgeLines.forEach(l => { l.visible = !walk; });
-    walkAmb.intensity = walk ? 0.16 : 0;
+    cam.near = walk ? 0.3 : 1.5; cam.updateProjectionMatrix();
+    walkAmb.intensity = walk ? 0.1 : 0; walkL.visible = walk; hemi.intensity = walk ? 0.24 : 0.5; renderer.toneMappingExposure = walk ? 0.7 : 0.78; if (dome) dome.visible = st.view !== 'plan'; if (walk) aimLights();
+    mats.forEach(e => { e.m.envMapIntensity = e.env * (walk ? 0.3 : 1); });
     Object.keys(st.sys).forEach(k => { G[k].visible = st.sys[k]; });
     renderer.shadowMap.needsUpdate = true; touch(); emit('change');
   }
@@ -712,7 +949,7 @@
   function frame(t) {
     const dt = Math.min(0.05, (t - last) / 1000); last = t;
     const k = stepKeys(dt), m = stepCam(dt);
-    if (dirty || k || m) { dirty = false; renderer.render(scene, cam); overlays(); drawMini(); if (st.view === 'walk') { const rm = roomAt(wcur.p.x, -wcur.p.z); if (rm !== lastRoom) { lastRoom = rm; emit('room', rm); } } }
+    if (dirty || k || m) { dirty = false; if (st.view === 'walk') aimLights(); renderer.render(scene, cam); overlays(); drawMini(); if (st.view === 'walk') { const rm = roomAt(wcur.p.x, -wcur.p.z); if (rm !== lastRoom) { lastRoom = rm; emit('room', rm); } } }
     requestAnimationFrame(frame);
   }
   function setAsOf(v) { st.asOf = v; refreshMaterials(); }
@@ -720,6 +957,12 @@
   function setHeat(b) { st.heat = b; refreshMaterials(); emit('change'); }
 
   refreshLayers(); refreshMaterials(); resize(); requestAnimationFrame(frame);
+  // one-off: colours of materials not made by mat() move to linear space; flat UI materials skip tone mapping
+  { const own = new Set(mats.map(e => e.m)); scene.traverse(o => { const m = o.material; if (!m || own.has(m) || m.userData.lin) return; m.userData.lin = 1; if (m.color) m.color.convertSRGBToLinear(); if (m.isMeshBasicMaterial || m.isLineBasicMaterial) m.toneMapped = false; }); hlMat.toneMapped = false; hvMat.toneMapped = false; }
+  (function fitSun() { const c = sun.shadow.camera, v = new T.Vector3(), b = new T.Box3(); c.position.copy(sun.position); c.lookAt(sun.target.position); c.updateMatrixWorld();
+    const inv = new T.Matrix4().copy(c.matrixWorld).invert();
+    [-10, 68].forEach(X => [-34, 80].forEach(Y => [-5, 18].forEach(hh => b.expandByPoint(v.set(X, hh, -Y).applyMatrix4(inv)))));
+    c.left = b.min.x; c.right = b.max.x; c.bottom = b.min.y; c.top = b.max.y; c.near = Math.max(1, -b.max.z - 4); c.far = -b.min.z + 4; c.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; })();
   window.TW = { st, H, Q, NOW, STAT, info, swapFor, on, setView, setWalls, setSys, solo, VIEWS, moveTo, fit, select, selectComp, focusRoom, meshesOf, anchorOf, setPins, setAsOf, setSwaps, setHeat, walkCmd, walkTo, walkPose, roomAt, W, touch, ym, ymStr, ymNice, sceneBg,
     focusPoint: (at, r) => { if (st.view === 'walk') setView('3d'); moveTo({ t: W(at[0], at[2], at[1]), r: r || 30, ph: 1.0 }); } };
 })();
