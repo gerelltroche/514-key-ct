@@ -612,20 +612,53 @@
   })();
 
   // ---------- systems (estimated routes) ----------
+  const ROUTES = [];
   (function buildSystems() {
     const AT = 9.7;
-    const cold = mat('pex', '#2f7fd6'), hot = mat('pex', '#d64a3a'), M = [18.9, 19.3];
-    // The 2019 PEX re-pipe bypasses the old manifold. Routes are estimates: service to the water heater corner, then up and across the attic.
-    tube([[19.2, -28, -1.5], [19.2, -1.6, -1.5], [19.2, -1.6, 1], [19.55, -1.6, 1], [19.55, 19.6, 1], [19.55, 19.6, 6]], 0.07, cold, 'pex', 'Water service from the meter (route estimated; entry point and main shutoff not confirmed)', 'plumb');
-    tube([[19.55, 19.6, 6], [18.8, 19.6, 6], [18.8, 19.6, 5]], 0.05, cold, 'pex', 'Cold feed to the water heater', 'plumb');
-    tube([[18.2, 19.6, 5], [18.2, 19.6, 6]], 0.05, hot, 'pex', 'Hot out of the water heater', 'plumb');
-    const fx = [['Kitchen sink', 25.4, 27.5, 1.5, 3], ['Dishwasher', 27.7, 27, 0.8, 2], ['Refrigerator ice maker', 20.3, 17.8, 1, 1], ['Washer', 19.5, 25.2, 3.5, 3], ['Laundry sink', 19.5, 22.8, 1.5, 3],
-      ['Bath 3 vanity', 40.3, 29.05, 1.5, 3], ['Bath 3 toilet', 43.5, 29.05, 0.7, 1], ['Bath 3 tub', 47.15, 27, 2, 3], ['Bath 4 vanity', 19.25, 36.9, 1.5, 3], ['Bath 4 toilet', 19.25, 39.8, 0.7, 1], ['Bath 4 tub', 19.25, 43.7, 2, 3],
-      ['Primary tub bath vanity', 58.85, 32.3, 1.5, 3], ['Garden tub', 58.85, 27, 2, 3], ['Primary shower bath vanity', 52, 50.75, 1.5, 3], ['Primary shower', 58.85, 49.2, 4, 3], ['Primary toilet', 54.6, 50.75, 0.7, 1],
-      ['Hose bib, south side', 0.15, 5, 1.5, 1], ['Hose bib, north side', 58.85, 31, 1.5, 1], ['Hose bib, rear', 52, 50.75, 1.2, 1]];
-    fx.forEach((f, i) => { const o = i * 0.05;
-      if (f[4] & 1) tube([[M[0], M[1] + 0.3, 6], [M[0], M[1] + 0.3, AT + o], [f[1], M[1] + 0.3, AT + o], [f[1], f[2], AT + o], [f[1], f[2], f[3]]], 0.035, cold, 'pex', 'Cold PEX to ' + f[0] + ' (route estimated)', 'plumb');
-      if (f[4] & 2) tube([[M[0], M[1] - 0.3, 6], [M[0], M[1] - 0.3, AT + 0.3 + o], [f[1] - 0.15, M[1] - 0.3, AT + 0.3 + o], [f[1] - 0.15, f[2], AT + 0.3 + o], [f[1] - 0.15, f[2], f[3]]], 0.035, hot, 'pex', 'Hot PEX to ' + f[0] + ' (route estimated)', 'plumb'); });
+    // ---- Routing rules for the estimated pipes and wires (research/in-wall-routing.md) ----
+    // 1. Nothing runs through open room air, glass, a door or a window. 2. Long runs go through the attic, lying on the ceiling framing,
+    // so they climb over the vaulted rooms. 3. Drops come down inside interior stud walls behind the fixture; a fixture on an outside block
+    // wall is reached from the nearest interior wall through its cabinet, or in the furring space when there is no other way.
+    const PLANT = [36.6, 39.3, 18, 29.8];
+    const ceilAt = (x, y) => { let h = 0; H.rooms.forEach(r => { if (x >= r[2] - 0.6 && x <= r[3] + 0.6 && y >= r[4] - 0.6 && y <= r[5] + 0.6) h = Math.max(h, r[7]); });
+      if (x >= PLANT[0] && x <= PLANT[1] && y >= PLANT[2] && y <= PLANT[3]) h = Math.max(h, 12.5); if (!h) h = inside(x, y) ? 8 : 9; const rh = roofH(x, y); return isNaN(rh) ? h : Math.min(h, rh - 0.9); };
+    function over(a, b, off) { // attic run from a to b in plan, stepping up and down with the ceiling below
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 0.4)), pts = [];
+      for (let i = 0; i <= n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, y = a[1] + (b[1] - a[1]) * i / n, q = [x, y, ceilAt(x, y) + off], p = pts[pts.length - 1];
+        if (p && q[2] - p[2] > 0.25) pts.push([p[0], p[1], q[2]]); else if (p && p[2] - q[2] > 0.25) pts.push([q[0], q[1], p[2]]); pts.push(q); }
+      return pts; }
+    function path(nodes, off) { // a node is [x, y] for a point in the attic or [x, y, h] for an exact point
+      let out = [];
+      nodes.forEach((nd, i) => { const pv = nodes[i - 1]; if (nd.length === 2 && pv && pv.length === 2) out = out.concat(over(pv, nd, off).slice(1)); else out.push(nd.length === 2 ? [nd[0], nd[1], ceilAt(nd[0], nd[1]) + off] : nd); });
+      return out.filter((q, i) => { const p = out[i - 1], n = out[i + 1]; if (!p || !n) return true; const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [n[0] - q[0], n[1] - q[1], n[2] - q[2]], lu = Math.hypot(u[0], u[1], u[2]), lv = Math.hypot(v[0], v[1], v[2]); return lu < 1e-6 || lv < 1e-6 ? lu > 1e-6 : (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / lu / lv < 0.9995; }); }
+    function run(nodes, off, r, m, comp, label, grp) { const pts = path(nodes, off); ROUTES.push({ l: label, g: grp, p: pts }); tube(pts, r, m, comp, label, grp); }
+    const cold = mat('pex', '#2f7fd6'), hot = mat('pex', '#d64a3a'), WX = 19.9, WB = 19.75, NW = 58.97, RW = 50.97;
+    const pipe = (nodes, m, r, label) => run(nodes, m === hot ? 0.42 : 0.28, r, m, 'pex', label, 'plumb');
+    // The 2019 re-pipe: tie in where the old slab main came up at the abandoned manifold, go up that wall, then trunks across the attic.
+    pipe([[WX, -28, -1.5], [WX, 14.5, -1.5], [WX, 14.5]], cold, 0.07, 'Water service under the slab to the old manifold riser, then up inside the wall to the attic (route estimated; main shutoff not located)');
+    pipe([[WX, 14.5], [19.3, 14.5], [19.3, 44]], cold, 0.05, 'Cold trunk in the attic over the south wing (estimated)');
+    pipe([[19.3, 29.7], [58.3, 29.7], [58.3, 46.4]], cold, 0.05, 'Cold trunk in the attic to the north wing, over the vaulted family room (estimated)');
+    pipe([[19.3, 19.85], [WX, 19.85], [WX, 19.85, 5.7], [18.8, 19.6, 5.7], [18.8, 19.6, 5]], cold, 0.05, 'Cold feed to the water heater');
+    pipe([[18.2, 19.6, 5], [18.2, 19.6, 5.7], [WX, 19.35, 5.7], [WX, 19.35], [19.55, 19.35], [19.55, 44]], hot, 0.05, 'Hot from the water heater, up the wall and along the attic over the south wing (estimated)');
+    pipe([[19.55, 29.95], [58.05, 29.95], [58.05, 46.65]], hot, 0.05, 'Hot trunk in the attic to the north wing (estimated)');
+    pipe([[WX, 14.5], [0.5, 14.5], [0.5, 5], [-0.03, 5], [-0.03, 5, 1.5], [-0.9, 5, 1.5]], cold, 0.035, 'Cold PEX to the south hose bib, down the garage wall (route estimated)');
+    // each fixture: name, cold route, hot route (or null). Routes start at a trunk, cross the attic to the wall, then drop inside it.
+    const sw = (n, y, h, wx, sx, hotToo) => [n, [[19.3, y], [wx, y], [wx, y, h], [sx, y, h]], hotToo ? [[19.55, y + 0.2], [wx, y + 0.2], [wx, y + 0.2, h], [sx, y + 0.2, h]] : null];
+    const b3 = (n, x, h, hotToo) => [n, [[x, 29.7], [x, 29.7, h], [x, 29.3, h]], hotToo ? [[x + 0.2, 29.95], [x + 0.2, 29.95, h], [x + 0.2, 29.3, h]] : null];
+    [sw('the refrigerator ice maker', 17.9, 1.2, WX, 20.25), sw('the laundry sink', 22.8, 1.6, WX, 19.55, 1), sw('the washer box', 25.2, 3.5, WX, 19.62, 1),
+      ['the kitchen sink, down the laundry wall and through the base cabinets', [[19.3, 28.2], [WX, 28.2], [WX, 28.2, 0.5], [25.3, 28.2, 0.5], [25.3, 28.2, 1.6]], [[19.55, 28.37], [WX, 28.37], [WX, 28.37, 0.5], [25.5, 28.37, 0.5], [25.5, 28.37, 1.6]]],
+      ['the dishwasher, through the base cabinets', null, [[25.5, 28.37, 0.5], [27.7, 28.37, 0.5], [27.7, 26.7, 0.5]]],
+      sw('the Bath 4 vanity', 36.9, 1.6, WB, 19.35, 1), sw('the Bath 4 toilet', 39.8, 0.7, WB, 19.35), sw('the Bath 4 tub and shower valve', 43.7, 3, WB, 19.45, 1),
+      b3('the Bath 3 vanity', 40.3, 1.6, 1), b3('the Bath 3 toilet', 43.5, 0.7), b3('the Bath 3 tub and shower valve', 45.9, 3.5, 1),
+      ['the toilet room off the tub bath (fixture position not confirmed)', [[49, 29.7], [49, 29.45], [49, 29.45, 0.7]], null],
+      ['the primary tub bath vanity, down the closet wall and behind the cabinet', [[58.3, 34.7], [58.3, 34.7, 0.6], [NW, 34.7, 0.6], [NW, 32.3, 0.6], [NW, 32.3, 1.6]], [[58.05, 34.7], [58.05, 34.7, 0.8], [NW, 34.7, 0.8], [NW, 32.6, 0.8], [NW, 32.6, 1.6]]],
+      ['the garden tub filler, along the wall and under the tub deck', [[NW, 32.3, 0.6], [NW, 29.4, 0.6], [58.3, 29.3, 0.6], [58.3, 29.3, 1.9]], [[NW, 32.6, 0.8], [NW, 29.2, 0.8], [58.05, 29.1, 0.8], [58.05, 29.1, 1.9]]],
+      ['the north hose bib, through the block wall', [[NW, 31, 0.6], [NW, 31, 1.5], [59.9, 31, 1.5]], null],
+      ['the primary shower valve, in the wall beside the windows', [[58.3, 46.4], [58.3, 46.4, 4]], [[58.05, 46.4], [58.05, 46.4, 4]]],
+      ['the primary toilet, down the rear wall in the furring space (least certain)', [[58.3, 46.4], [54.6, 46.4], [54.6, RW], [54.6, RW, 0.7]], null],
+      ['the primary shower bath vanity, down the rear wall in the furring space (least certain)', [[54.6, 46.4], [52, 46.4], [52, RW], [52, RW, 1.6]], [[58.05, 46.65], [52.2, 46.65], [52.2, RW], [52.2, RW, 1.6]]],
+      ['the rear hose bib, through the block wall', [[52, RW, 1.2], [52, 51.9, 1.2]], null]
+    ].forEach(f => { if (f[1]) pipe(f[1], cold, 0.035, 'Cold PEX to ' + f[0] + ' (route estimated)'); if (f[2]) pipe(f[2], hot, 0.035, 'Hot PEX to ' + f[0] + ' (route estimated)'); });
     const dw = mat('dwv', '#6d5a8c'), vt = mat('dwv', '#a99bc4'), D = -1.3;
     tube([[34.3, 31.5, D], [34.3, -3, D]], 0.19, dw, 'dwv', 'Main building drain under the slab (route estimated)', 'drain');
     tube([[34.3, -3, D], [34.3, -30, D - 1]], 0.19, dw, 'dwv', 'Sewer lateral to the street (owner maintained; route estimated)', 'drain');
@@ -634,13 +667,20 @@
     tube([[18.4, 43.7, D], [18.4, 31.5, D], [34.3, 31.5, D]], 0.15, dw, 'dwv', 'South branch: Bath 4, laundry, kitchen (estimated)', 'drain');
     [[24.7, 27.5, 1.4, 24.7, 31.5], [18.4, 22.8, 3, 18.4, 31.5], [18.7, 27.6, 1.4, 18.4, 31.5], [40.3, 28.3, 1.4, 40.3, 27.3], [43.5, 28.3, 0, 43.5, 27.3], [45.9, 27, 0, 45.9, 27.3], [18.4, 36.9, 1.4, 18.4, 36.9], [18.5, 39.8, 0, 18.4, 39.8], [18.2, 43.7, 0, 18.4, 43.7],
       [58, 32.3, 1.4, 57, 32.3], [56.6, 27, 0, 57, 27.3], [52, 50, 1.4, 57, 49.5], [57.2, 49.2, 0, 57, 49.2], [54.6, 50, 0, 57, 49.5]].forEach(q => tube([[q[0], q[1], q[2]], [q[0], q[1], D], [q[3], q[1], D], [q[3], q[4], D]], 0.09, dw, 'dwv', 'Fixture drain (estimated)', 'drain'));
-    [[19.3, 41, 'Bath 4'], [19.6, 25, 'Laundry'], [20.2, 27.5, 'Kitchen'], [44.2, 29.15, 'Bath 3'], [58.9, 29.8, 'Primary tub bath'], [55.5, 50.85, 'Primary shower bath']].forEach(v => tube([[v[0], v[1], D], [v[0], v[1], roofH(v[0], v[1]) + 1]], 0.07, vt, 'dwv', 'Vent stack through the roof: ' + v[2] + ' (estimated)', 'drain'));
-    const sv = mat('service', '#e0a019'), br = mat('wire', '#f0cf3a'), Pn = [7.7, 16.95];
+    [[19.75, 41, 'Bath 4'], [20, 24.6, 'Laundry'], [20, 27.7, 'Kitchen'], [44.2, 29.45, 'Bath 3'], [58.6, 34.7, 'Primary tub bath'], [55.3, 51.25, 'Primary shower bath']].forEach(v => tube([[v[0], v[1], D], [v[0], v[1], roofH(v[0], v[1]) + 1]], 0.07, vt, 'dwv', 'Vent stack through the roof: ' + v[2] + ' (estimated)', 'drain'));
+    const sv = mat('service', '#e0a019'), br = mat('wire', '#f0cf3a'), PY = 17.35, FW = -0.02, BW = 46.27;
     tube([[-6, -26, -2], [-2, -26, -2], [-2, 9.7, -2], [-1.05, 9.7, -2], [-1.05, 9.7, 4]], 0.08, sv, 'service', 'Underground service lateral to the meter (route estimated)', 'elec');
-    tube([[-0.8, 9.7, 5.4], [0.4, 9.7, 5.4], [0.4, 9.7, 9.5], [7.7, 9.7, 9.5], [7.7, 16.95, 9.5], [7.7, 16.95, 6.3]], 0.08, sv, 'service', 'Service feeder from the meter to the panel (route estimated)', 'elec');
-    [['Range, 240 V', 20.3, 22.6, 0.6], ['Air handler and heat strips', 11.7, 16.6, 6.6], ['Water heater', 18.5, 20.6, 5], ['Dryer, 240 V', 19.5, 27.6, 3], ['A/C condenser', 3.5, 46.6, 3], ['Pool equipment', 9.5, 46.6, 3], ['Kitchen counter outlets (GFCI)', 24.5, 28.9, 3.9], ['Refrigerator', 20.3, 16.8, 1.2],
-      ['Dining and living outlets', 48, 0.2, 1.2], ['Bedroom 2', 48, 23.7, 1.2], ['Primary bedroom', 45, 46.1, 1.2], ['Primary baths (GFCI)', 58.8, 31, 3.6], ['Bedroom 3', 6, 32.1, 1.2], ['Bedroom 4', 6, 46.1, 1.2], ['Bath 3 (GFCI)', 39.6, 29, 3.6], ['Bath 4 (GFCI)', 19.2, 36, 3.6],
-      ['Family room fan and lights', 28.5, 38, 12.2], ['Lanai fans', 32, 51.5, 9], ['Garage opener', 10, 7.6, 8.7]].forEach((c, i) => { const o = 10 + i * 0.04, px = Pn[0] + (i % 5) * 0.15 - 0.3; tube([[px, Pn[1], 6.3], [px, Pn[1], o], [px, c[2], o], [c[1], c[2], o], [c[1], c[2], c[3]]], 0.028, br, 'wire', 'Branch circuit: ' + c[0] + ' (representative route)', 'elec'); });
+    run([[-0.8, 9.7, 5.4], [-0.03, 9.7, 5.4], [-0.03, 9.7], [7.7, 9.7], [7.7, PY], [7.7, PY, 6.3]], 0.6, 0.08, sv, 'service', 'Service feeder from the meter, up the wall, over the garage ceiling and down to the panel (route estimated)', 'elec');
+    // Branch circuits leave the top of the panel inside the garage back wall, cross the attic, and drop inside a wall beside the first box.
+    [['Range, 240 V', [['p', 22.3], [20, 22.3], [20, 22.3, 0.6]]], ['Air handler and heat strips', [[11.7, PY], [11.7, PY, 6.9], [11.7, 17.1, 6.9]]], ['Water heater', [['p', 21.1], [18.5, 21.1], [18.5, 21.1, 5.2], [18.5, 20.5, 5.2]]],
+      ['Dryer, 240 V', [['p', 27.2], [20, 27.2], [20, 27.2, 3], [19.62, 27.2, 3]]], ['A/C condenser, to the disconnect outside', [[3.5, PY], [3.5, BW], [3.5, BW, 4], [3.5, 47.3, 4]]],
+      ['Pool equipment, in conduit down the outside wall (1996 work, never inspected)', [[12.4, PY], [12.4, BW], [12.4, 47.25, 8.3], [12.4, 47.25, 3.5]]],
+      ['Kitchen counter outlets (GFCI), through the half wall behind the sink', [['p', 28.75], [20, 28.75], [20, 28.75, 3.3], [24.5, 28.75, 3.3]]], ['Refrigerator', [['p', 16.9], [20, 16.9], [20, 16.9, 3], [20.2, 16.9, 3]]],
+      ['Dining and living outlets, below the front window sill', [['p', 12.8], [53.5, 12.8], [53.5, FW], [53.5, FW, 1.2], [45, FW, 1.2]]], ['Bedroom 2', [['p', 13.05], [48, 13.05], [48, 24.25], [48, 24.25, 1.2]]],
+      ['Primary bedroom', [['p', 31.2], [48.5, 31.2], [48.5, BW], [48.5, BW, 1.2]]], ['Primary baths (GFCI)', [['p', 31.45], [NW, 31.45], [NW, 31.45, 3.6]]], ['Bedroom 3', [[6, PY], [6, 32.45], [6, 32.45, 1.2]]], ['Bedroom 4', [[4.8, PY], [4.8, BW], [4.8, BW, 1.2]]],
+      ['Bath 3 (GFCI)', [['p', 30.95], [39.6, 30.95], [39.6, 29.5], [39.6, 29.5, 3.6]]], ['Bath 4 (GFCI)', [['p', 36], [WB, 36], [WB, 36, 3.6]]],
+      ['Family room fan and lights', [['p', 38], [28.5, 38], [28.5, 38, ceilAt(28.5, 38)]]], ['Lanai fans', [['p', 45.4], [32, 45.4], [32, 51.5], [32, 51.5, 9.06]]], ['Garage opener', [['p', 7.6], [10, 7.6], [10, 7.6, 8.75]]]
+    ].forEach((c, i) => { const px = 7 + (i % 7) * 0.2; run([[px, PY, 6.3], [px, PY]].concat(c[1].map(n => n[0] === 'p' ? [px, n[1]] : n)), 0.5 + i * 0.03, 0.028, br, 'wire', 'Branch circuit: ' + c[0] + ' (representative route)', 'elec'); });
     const dm = mat('duct', '#b9bec2'), fxm = mat('duct', '#d9dde0'), rt = mat('duct', '#8fa3b5');
     box(10.9, 12.5, 15.2, 16.8, 6.6, 11.2, dm, 'duct', 'Supply plenum rising into the attic', 'hvac');
     box(11, 12.6, 15.2, 29.3, 11.2, 12.2, dm, 'duct', 'Supply trunk (ductboard, route estimated)', 'hvac');
@@ -963,6 +1003,6 @@
     const inv = new T.Matrix4().copy(c.matrixWorld).invert();
     [-10, 68].forEach(X => [-34, 80].forEach(Y => [-5, 18].forEach(hh => b.expandByPoint(v.set(X, hh, -Y).applyMatrix4(inv)))));
     c.left = b.min.x; c.right = b.max.x; c.bottom = b.min.y; c.top = b.max.y; c.near = Math.max(1, -b.max.z - 4); c.far = -b.min.z + 4; c.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; })();
-  window.TW = { st, H, Q, NOW, STAT, info, swapFor, on, setView, setWalls, setSys, solo, VIEWS, moveTo, fit, select, selectComp, focusRoom, meshesOf, anchorOf, setPins, setAsOf, setSwaps, setHeat, walkCmd, walkTo, walkPose, roomAt, W, touch, ym, ymStr, ymNice, sceneBg,
+  window.TW = { routes: ROUTES, st, H, Q, NOW, STAT, info, swapFor, on, setView, setWalls, setSys, solo, VIEWS, moveTo, fit, select, selectComp, focusRoom, meshesOf, anchorOf, setPins, setAsOf, setSwaps, setHeat, walkCmd, walkTo, walkPose, roomAt, W, touch, ym, ymStr, ymNice, sceneBg,
     focusPoint: (at, r) => { if (st.view === 'walk') setView('3d'); moveTo({ t: W(at[0], at[2], at[1]), r: r || 30, ph: 1.0 }); } };
 })();
