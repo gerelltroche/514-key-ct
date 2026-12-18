@@ -472,26 +472,148 @@
     const f = 'fix', cs = { slot: 'cab' }, ts = { slot: 'counter' };
     // Kitchen, traced from the tour's top-down scan and checked against the video.
     const spl = mat('splash', '#fafafa', { shell: true, tex: 'subway' }), hw = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' }), ws = { slot: 'walls' };
+    // Detail kit: small parts are merged into one mesh per material and object, so the kitchen stays a few dozen meshes.
+    const kit = () => { const by = new Map(), K = {
+      g(m, geo) { const n = geo.index ? geo.toNonIndexed() : geo; if (!by.has(m)) by.set(m, []); by.get(m).push(n); return K; },
+      b(m, X0, X1, Y0, Y1, h0, h1) { const g = new T.BoxGeometry(Math.abs(X1 - X0), Math.abs(h1 - h0), Math.abs(Y1 - Y0)); g.translate((X0 + X1) / 2, (h0 + h1) / 2, -(Y0 + Y1) / 2); return K.g(m, g); },
+      // vertical cylinder
+      v(m, X, Y, h0, h1, r, seg) { const g = new T.CylinderGeometry(r, r, h1 - h0, seg || 14); g.translate(X, (h0 + h1) / 2, -Y); return K.g(m, g); },
+      done(comp, label, extra) { by.forEach((list, m) => { const geo = new T.BufferGeometry();
+        ['position', 'normal', 'uv'].forEach(a => { const n = list.reduce((s, g) => s + g.attributes[a].array.length, 0), arr = new Float32Array(n); let o = 0; list.forEach(g => { arr.set(g.attributes[a].array, o); o += g.attributes[a].array.length; }); geo.setAttribute(a, new T.BufferAttribute(arr, a === 'uv' ? 2 : 3)); });
+        reg(new T.Mesh(geo, m), comp, label, f, typeof extra === 'function' ? extra(m) : extra); }); by.clear(); } }; return K; };
+    // A front: the plane X = c or Y = c with outward direction s. p() adds a plate from d0 to d1 proud of it, k() a round knob or pin.
+    const front = (K, ax, c, s) => ({
+      p(m, a, b, h0, h1, d0, d1) { return ax === 'X' ? K.b(m, c + s * d0, c + s * d1, a, b, h0, h1) : K.b(m, a, b, c + s * d0, c + s * d1, h0, h1); },
+      k(m, u, h, r, d0, len, seg) { const g = new T.CylinderGeometry(r, r, len, seg || 10), q = c + s * (d0 + len / 2); if (ax === 'X') { g.rotateZ(Math.PI / 2); g.translate(q, h, -u); } else { g.rotateX(Math.PI / 2); g.translate(u, h, -q); } K.g(m, g); } });
+    const prismH = (pts, holes, h0, h1, m, comp, label, extra) => { const sh = new T.Shape(); pts.forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1])); holes.forEach(hp => sh.holes.push(hp));
+      const g = new T.ExtrudeGeometry(sh, { depth: h1 - h0, bevelEnabled: false, curveSegments: 6 }); g.rotateX(-Math.PI / 2); g.translate(0, h0, 0); return reg(new T.Mesh(g, m), comp, label, f, extra); };
+    const rrect = (x0, x1, y0, y1, r) => { const p = new T.Path(); p.moveTo(x0 + r, y0); p.lineTo(x1 - r, y0); p.quadraticCurveTo(x1, y0, x1, y0 + r); p.lineTo(x1, y1 - r); p.quadraticCurveTo(x1, y1, x1 - r, y1); p.lineTo(x0 + r, y1); p.quadraticCurveTo(x0, y1, x0, y1 - r); p.lineTo(x0, y0 + r); p.quadraticCurveTo(x0, y0, x0 + r, y0); return p; };
+    // materials: painted cabinet (swappable slot), shadowed toe kick, hardware, appliance white / dark glass / greys, stainless
+    const cabM = mat('cab', '#b3ab9c', { shell: true, slot: 'cab' }), toeM = mat('cab', '#5f5b54', { shell: true }), shadeM = mat('cab', '#7a7469', { shell: true }), knobM = mat('cab', '#c4c5c3', { shell: true, r: 0.3, mt: 0.65 });
+    const glassM = mat('appl', '#131517', { shell: true, r: 0.12, mt: 0.2 }), darkM = mat('appl', '#3b3e41', { shell: true, r: 0.5 }), hndM = mat('appl', '#e3e4e1', { shell: true, r: 0.35 }), greyM = mat('appl', '#c3c6c6', { shell: true, r: 0.45 }), burnM = mat('appl', '#2b2d30', { shell: true, r: 0.3 });
+    const basinM = mat('ksink', '#70757a', { shell: true, r: 0.34, mt: 0.55 }), drainM = mat('ksink', '#3f4347', { shell: true, r: 0.4, mt: 0.5 }), faucM = mat('ksink', '#c2c5c5', { shell: true, r: 0.3, mt: 0.3 });
+    const cabX = m => m === cabM ? cs : null;
+    // shaker door: recessed flat panel inside 2 in. stiles and rails; kn = [u, h] of the knob
+    const DW = 0.17, DD = 0.065;
+    const RV = 0.025;   // shadow reveal drawn round every front and inside every door frame, so the fronts read at any cabinet colour
+    const door = (F, a, b, h0, h1, kn) => { F.p(shadeM, a - RV, b + RV, h0 - RV, h1 + RV, 0, 0.02); F.p(cabM, a + DW + RV, b - DW - RV, h0 + DW + RV, h1 - DW - RV, 0.02, 0.04); F.p(cabM, a, a + DW, h0, h1, 0, DD); F.p(cabM, b - DW, b, h0, h1, 0, DD); F.p(cabM, a + DW, b - DW, h0, h0 + DW, 0, DD); F.p(cabM, a + DW, b - DW, h1 - DW, h1, 0, DD);
+      if (kn) { F.k(knobM, kn[0], kn[1], 0.022, DD, 0.05, 8); F.k(knobM, kn[0], kn[1], 0.055, DD + 0.05, 0.035, 12); } };
+    const drawer = (F, a, b, h0, h1) => { F.p(shadeM, a - RV, b + RV, h0 - RV, h1 + RV, 0, 0.02); F.p(cabM, a, b, h0, h1, 0, DD); F.p(cabM, a + 0.07, b - 0.07, h0 + 0.07, h1 - 0.07, DD, DD + 0.02); const u = (a + b) / 2, h = (h0 + h1) / 2; F.k(knobM, u, h, 0.022, DD + 0.02, 0.05, 8); F.k(knobM, u, h, 0.055, DD + 0.07, 0.035, 12); };
+    const TOE = 0.33, DR0 = 2.33, DR1 = 2.87, D0 = 0.45, D1 = 2.22;   // toe kick height, drawer-front band, door band
+    const unit = (F, a, b, side) => { drawer(F, a, b, DR0, DR1); door(F, a, b, D0, D1, [side > 0 ? b - 0.09 : a + 0.09, D1 - 0.12]); };
+
     // south wall, east to west: pantry, refrigerator, counter, range, counter to the corner
-    box(20.1, 22.5, 13.4, 16.3, 0, 8, hw, 'ipaint', 'Pantry closet', f, ws); box(22.5, 22.6, 13.7, 16.1, 0, 6.7, mDoor, 'idoor', 'Pantry door', f);
-    box(20.1, 22.9, 16.45, 19.4, 0, 5.8, ap, 'appl', 'Side-by-side refrigerator', f);
-    box(20.1, 22.2, 19.45, 21.3, 0, 3, cab, 'cab', 'Base cabinets, south wall', f, cs); box(20.1, 22.2, 23.8, 26.4, 0, 3, cab, 'cab', 'Base cabinets, south wall', f, cs);
+    box(20.1, 22.5, 13.4, 16.3, 0, 8, hw, 'ipaint', 'Pantry closet', f, ws);
+    (function pantryDoor() { // two-panel moulded door (arched top panel) in a cased opening, lever handle on the refrigerator side
+      const K = kit(), F = front(K, 'X', 22.5, 1), a = 13.7, b = 16.1, lev = mat('trim', '#8f8b80', { shell: true, r: 0.35, mt: 0.6 });
+      const ext = (sh, d0, d1) => { const g = new T.ExtrudeGeometry(sh, { depth: d1 - d0, bevelEnabled: false, curveSegments: 10 }); g.rotateY(Math.PI / 2); g.translate(22.5 + d0, 0, 0); K.g(mDoor, g); };
+      const rect = (C, y0, y1, h0, h1) => { const p = new C(); p.moveTo(y0, h0); p.lineTo(y1, h0); p.lineTo(y1, h1); p.lineTo(y0, h1); p.lineTo(y0, h0); return p; };
+      const arch = (C, y0, y1, h0, h1, rise) => { const p = new C(); p.moveTo(y0, h0); p.lineTo(y1, h0); p.lineTo(y1, h1); p.quadraticCurveTo((y0 + y1) / 2, h1 + 2 * rise, y0, h1); p.lineTo(y0, h0); return p; };
+      const st = 0.4, lo = [0.85, 2.75], up = [3.3, 5.7], rise = 0.5, gv = 0.09;
+      F.p(mDoor, a + 0.02, b - 0.02, 0.04, 6.68, 0, 0.025);                                   // slab seen in the panel grooves
+      const fr = rect(T.Shape, a + 0.02, b - 0.02, 0.04, 6.68); fr.holes.push(rect(T.Path, a + st, b - st, lo[0], lo[1]), arch(T.Path, a + st, b - st, up[0], up[1], rise)); ext(fr, 0, 0.07);
+      ext(rect(T.Shape, a + st + gv, b - st - gv, lo[0] + gv, lo[1] - gv), 0, 0.06); ext(arch(T.Shape, a + st + gv, b - st - gv, up[0] + gv, up[1] - gv * 0.6, rise - 0.06), 0, 0.06);
+      F.p(mDoor, a - 0.26, a, 0, 6.72, 0, 0.1); F.p(mDoor, b, b + 0.2, 0, 6.72, 0, 0.1); F.p(mDoor, a - 0.26, b + 0.2, 6.72, 7, 0, 0.1);   // casing
+      F.p(toeM, a, a + 0.02, 0, 6.72, 0, 0.02); F.p(toeM, b - 0.02, b, 0, 6.72, 0, 0.02); F.p(toeM, a, b, 6.68, 6.72, 0, 0.02); F.p(toeM, a, b, 0, 0.04, 0, 0.02);   // shadow gap round the leaf
+      const hy = b - 0.24, hh = 3.0; F.k(lev, hy, hh, 0.11, 0.07, 0.035, 16); F.k(lev, hy, hh, 0.04, 0.105, 0.13, 10); F.p(lev, hy - 0.42, hy + 0.045, hh - 0.035, hh + 0.035, 0.2, 0.25);
+      [0.6, 3.4, 6.1].forEach(h => F.p(lev, a - 0.03, a + 0.03, h - 0.14, h + 0.14, 0.07, 0.1));   // hinge knuckles
+      K.done('idoor', 'Pantry door');
+    })();
+    (function fridge() { // white side-by-side: freezer door with dispenser on the left, handles at the seam, grille below
+      box(20.1, 22.5, 16.45, 19.4, 0, 5.8, ap, 'appl', 'Side-by-side refrigerator', f);
+      const K = kit(), F = front(K, 'X', 22.5, 1), y0 = 16.45, ym = 17.78, y1 = 19.4;
+      F.p(glassM, y0 + 0.02, y1 - 0.02, 0.02, 5.78, 0, 0.03);                                // dark behind the door gaps
+      F.p(ap, y0 + 0.01, ym - 0.02, 0.38, 5.79, 0, 0.4); F.p(ap, ym + 0.02, y1 - 0.01, 0.38, 5.79, 0, 0.4);
+      F.p(greyM, y0 + 0.03, y1 - 0.03, 0.04, 0.34, 0, 0.3); for (let i = 0; i < 5; i++) F.p(darkM, y0 + 0.12, y1 - 0.12, 0.08 + i * 0.05, 0.1 + i * 0.05, 0.3, 0.32);
+      [[ym - 0.2, ym - 0.08], [ym + 0.08, ym + 0.2]].forEach(q => { F.p(hndM, q[0], q[1], 2.0, 5.1, 0.5, 0.58); F.p(hndM, q[0] + 0.01, q[1] - 0.01, 2.0, 2.16, 0.4, 0.5); F.p(hndM, q[0] + 0.01, q[1] - 0.01, 4.94, 5.1, 0.4, 0.5); });
+      const da = y0 + 0.3, db = ym - 0.34;                                                    // ice and water dispenser
+      F.p(greyM, da - 0.04, db + 0.04, 3.16, 4.5, 0.4, 0.42); F.p(glassM, da, db, 3.2, 4.08, 0.42, 0.44); F.p(darkM, da, db, 4.12, 4.46, 0.42, 0.45);
+      F.p(greyM, da + 0.06, da + 0.26, 3.5, 3.95, 0.44, 0.47); F.p(greyM, db - 0.26, db - 0.06, 3.5, 3.95, 0.44, 0.47); F.p(greyM, da - 0.02, db + 0.02, 3.16, 3.24, 0.42, 0.5);
+      [0, 1, 2].forEach(i => F.p(greyM, da + 0.07 + i * 0.19, da + 0.2 + i * 0.19, 4.24, 4.34, 0.45, 0.47));
+      K.done('appl', 'Side-by-side refrigerator');
+    })();
+    // base cabinets: plain painted carcass above a recessed toe kick, fronts built from geometry
+    const baseBox = (X1, Y0, Y1, lab) => { box(20.1, X1, Y0, Y1, TOE, 3, cabM, 'cab', lab, f, cs); box(20.1, X1 - 0.25, Y0 + 0.02, Y1 - 0.02, 0, TOE, toeM, 'cab', lab, f, { noedge: 1 }); };
+    baseBox(22.2, 19.45, 21.3, 'Base cabinets, south wall'); baseBox(22.2, 23.8, 26.5, 'Base cabinets, south wall');
+    (function southFronts() { const K = kit(), F = front(K, 'X', 22.2, 1);
+      unit(F, 19.55, 21.2, 1); unit(F, 23.9, 25.4, -1); door(F, 25.52, 26.36, D0, DR1, [25.61, DR1 - 0.12]);
+      K.done('cab', 'Base cabinets, south wall', cabX); })();
     box(20.1, 22.35, 19.45, 21.3, 3, 3.12, ctr, 'counter', 'Kitchen countertop', f, ts);
-    box(20.1, 22.3, 21.3, 23.8, 0, 3.06, ap, 'appl', 'Electric range', f); box(20.1, 20.5, 21.3, 23.8, 3.06, 3.5, ap, 'appl', 'Range back panel', f);
-    box(20.1, 21.5, 21.3, 23.8, 4.6, 5.9, ap, 'appl', 'Over-range microwave', f);
-    box(20.1, 21.2, 19.45, 21.3, 4.6, 7.6, cab, 'cab', 'Upper cabinets', f, cs); box(20.1, 21.2, 23.8, 28.6, 4.6, 7.6, cab, 'cab', 'Upper cabinets', f, cs); box(20.1, 21.2, 21.3, 23.8, 5.9, 7.6, cab, 'cab', 'Upper cabinets', f, cs);
+    (function range() { // white freestanding smooth-top range: glass cooktop, back control panel, oven door with window, storage drawer
+      box(20.1, 22.3, 21.3, 23.8, 0, 3, ap, 'appl', 'Electric range', f); box(20.1, 20.5, 21.3, 23.8, 3, 3.78, ap, 'appl', 'Range back panel', f);
+      const K = kit(), F = front(K, 'X', 22.3, 1), B = front(K, 'X', 20.5, 1), a = 21.3, b = 23.8;
+      K.b(glassM, 20.52, 22.27, a + 0.04, b - 0.04, 3, 3.06); K.b(ap, 22.27, 22.38, a, b, 2.74, 3.07); K.b(ap, 20.5, 22.27, a, a + 0.04, 3, 3.07); K.b(ap, 20.5, 22.27, b - 0.04, b, 3, 3.07);
+      [[21.85, 21.92, 0.38], [21.85, 23.2, 0.29], [20.98, 21.92, 0.29], [20.98, 23.2, 0.38]].forEach(q => { K.v(burnM, q[0], q[1], 3.06, 3.082, q[2], 28); K.v(glassM, q[0], q[1], 3.082, 3.104, q[2] - 0.05, 28); });
+      B.p(glassM, a + 0.1, b - 0.1, 3.2, 3.68, 0, 0.025); B.p(darkM, 22.2, 22.9, 3.38, 3.56, 0.025, 0.045);
+      [a + 0.3, a + 0.62, b - 0.62, b - 0.3].forEach(u => { B.k(greyM, u, 3.44, 0.085, 0.025, 0.07, 14); B.p(darkM, u - 0.012, u + 0.012, 3.44, 3.52, 0.095, 0.115); });
+      F.p(glassM, a + 0.02, b - 0.02, 0.02, 2.74, 0, 0.02);                                  // dark in the gaps
+      F.p(ap, a + 0.01, b - 0.01, 0.92, 2.7, 0, 0.08); F.p(glassM, a + 0.42, b - 0.42, 1.38, 2.22, 0.08, 0.1);
+      F.p(greyM, a + 0.2, b - 0.2, 2.44, 2.53, 0.19, 0.26); F.p(greyM, a + 0.24, a + 0.34, 2.45, 2.52, 0.08, 0.19); F.p(greyM, b - 0.34, b - 0.24, 2.45, 2.52, 0.08, 0.19);
+      F.p(ap, a + 0.01, b - 0.01, 0.16, 0.86, 0, 0.08); F.p(ap, a + 0.3, b - 0.3, 0.68, 0.76, 0.08, 0.12);
+      K.done('appl', 'Electric range');
+    })();
+    (function microwave() { // over-the-range microwave: vent grille, dark glass door, handle, control panel on the right
+      box(20.1, 21.45, 21.3, 23.8, 4.6, 5.9, ap, 'appl', 'Over-range microwave', f);
+      const K = kit(), F = front(K, 'X', 21.45, 1), a = 21.3, b = 23.8, cp = 23.12;
+      F.p(glassM, a + 0.02, b - 0.02, 4.62, 5.88, 0, 0.02);
+      F.p(ap, a, b, 5.68, 5.9, 0, 0.07); [0, 1, 2].forEach(i => F.p(darkM, a + 0.12, b - 0.12, 5.725 + i * 0.05, 5.75 + i * 0.05, 0.07, 0.09));
+      F.p(ap, a + 0.01, cp - 0.02, 4.61, 5.65, 0, 0.07); F.p(glassM, a + 0.16, cp - 0.2, 4.76, 5.5, 0.07, 0.09);
+      F.p(greyM, cp - 0.14, cp - 0.07, 4.74, 5.52, 0.14, 0.2); F.p(greyM, cp - 0.13, cp - 0.08, 4.74, 4.84, 0.07, 0.14); F.p(greyM, cp - 0.13, cp - 0.08, 5.42, 5.52, 0.07, 0.14);
+      F.p(ap, cp + 0.01, b - 0.01, 4.61, 5.65, 0, 0.07); F.p(glassM, cp + 0.07, b - 0.07, 5.38, 5.56, 0.07, 0.09);
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) F.p(greyM, cp + 0.08 + c * 0.175, cp + 0.21 + c * 0.175, 4.72 + r * 0.155, 4.83 + r * 0.155, 0.07, 0.09);
+      K.done('appl', 'Over-range microwave');
+    })();
+    (function uppers() { // wall cabinets: tall doors either side, two short doors with a centre seam over the microwave
+      box(20.1, 21.2, 19.45, 21.3, 4.6, 7.6, cabM, 'cab', 'Upper cabinets', f, cs); box(20.1, 21.2, 23.8, 28.6, 4.6, 7.6, cabM, 'cab', 'Upper cabinets', f, cs); box(20.1, 21.2, 21.3, 23.8, 5.9, 7.6, cabM, 'cab', 'Upper cabinets over the microwave', f, cs);
+      const K = kit(), F = front(K, 'X', 21.2, 1), lo = 4.68, hi = 7.52, kh = lo + 0.14;
+      door(F, 19.53, 20.33, lo, hi, [20.24, kh]); door(F, 20.42, 21.22, lo, hi, [20.51, kh]);
+      door(F, 21.38, 22.5, 5.98, hi, [22.41, 6.1]); door(F, 22.6, 23.72, 5.98, hi, [22.69, 6.1]); F.p(toeM, 22.53, 22.57, 5.93, 7.57, 0, 0.02);
+      door(F, 23.88, 25.38, lo, hi, [25.29, kh]); door(F, 25.47, 26.97, lo, hi, [25.56, kh]); door(F, 27.06, 28.52, lo, hi, [28.43, kh]);
+      K.done('cab', 'Upper cabinets', cabX);
+    })();
     box(20.1, 20.16, 19.45, 28.9, 3.12, 4.6, spl, 'splash', 'Subway tile backsplash', f);
     // U-shaped run: south-west corner, sink side facing the family room, 45 degree corner, return along the gallery
     const lowC = [[20.1, 23.8], [22.35, 23.8], [22.35, 26.4], [28.6, 26.4], [30, 25], [30, 22.2], [32, 22.2], [32, 25.6], [29.1, 28.5], [20.1, 28.5]];
     const lowB = [[20.1, 26.5], [28.65, 26.5], [30.1, 25.05], [30.1, 22.3], [32, 22.3], [32, 25.6], [29.1, 28.5], [20.1, 28.5]];
-    prism(lowB, 0, 3, cab, 'cab', 'Base cabinets, sink run', f, cs); prism(lowC, 3, 3.12, ctr, 'counter', 'Kitchen countertop', f, ts);
+    const lowT = [[20.1, 26.75], [28.75, 26.75], [30.35, 25.15], [30.35, 22.33], [31.98, 22.33], [31.98, 25.6], [29.1, 28.48], [20.1, 28.48]];
+    const SK = { x0: 24.1, x1: 26.7, xm: 25.5, y0: 26.8, y1: 27.98 };   // double-bowl undermount sink, larger bowl on the south
+    prismH(lowB, [rrect(SK.x0 + 0.02, SK.x1 - 0.02, SK.y0 + 0.02, SK.y1 - 0.02, 0.02)], TOE, 3, cabM, 'cab', 'Base cabinets, sink run', cs); prism(lowT, 0, TOE, toeM, 'cab', 'Base cabinets, sink run', f);
+    prismH(lowC, [rrect(SK.x0 + 0.06, SK.xm - 0.05, SK.y0 + 0.06, SK.y1 - 0.06, 0.13), rrect(SK.xm + 0.05, SK.x1 - 0.06, SK.y0 + 0.06, SK.y1 - 0.06, 0.13)], 3, 3.12, ctr, 'counter', 'Kitchen countertop', ts);
+    (function sinkRunFronts() { const K = kit(), W = front(K, 'Y', 26.5, -1), R = front(K, 'X', 30.1, -1);
+      door(W, 22.3, 23, D0, DR1, [22.91, DR1 - 0.12]);                                                      // corner filler door
+      drawer(W, 23.1, 23.95, DR0, DR1); drawer(W, 23.1, 23.95, 1.43, D1); drawer(W, 23.1, 23.95, D0, 1.32);   // drawer stack
+      drawer(W, 24.05, 25.33, DR0, DR1); drawer(W, 25.42, 26.7, DR0, DR1); door(W, 24.05, 25.33, D0, D1, [25.24, D1 - 0.12]); door(W, 25.42, 26.7, D0, D1, [25.51, D1 - 0.12]);   // sink base
+      unit(R, 22.42, 23.66, 1); unit(R, 23.76, 24.98, -1);                                                    // peninsula return
+      K.done('cab', 'Base cabinets, sink run', cabX); })();
     const half = [[20.3, 28.5], [29.1, 28.5], [32, 25.6], [32, 22], [32.5, 22], [32.5, 25.8], [29.3, 29], [20.3, 29]];
     prism(half, 0, 3.55, hw, 'ipaint', 'Half wall behind the counter', f, ws);
     const bar = [[21.6, 28.25], [29, 28.25], [31.75, 25.5], [31.75, 21.8], [33, 21.8], [33, 26], [29.5, 29.5], [21.6, 29.5]];
     prism(bar, 3.55, 3.68, ctr, 'counter', 'Raised breakfast bar', f, ts);
-    box(24.1, 26.7, 26.75, 28.1, 3.06, 3.15, mat('ksink', '#5d6266', { shell: true }), 'ksink', 'Double-bowl sink and disposal', f);
-    cyl(25.4, 28.25, 3.12, 4.3, 0.06, mat('ksink', '#9a9d9f', { shell: true }), 'ksink', 'Kitchen faucet', f);
-    box(26.8, 28.6, 26.42, 26.5, 0.3, 2.95, ap, 'appl', 'Dishwasher', f);
+    (function sink() { // recessed stainless bowls under the counter cut-outs, drains, divider
+      const K = kit(), t = 0.05, bot = 2.38;
+      K.b(basinM, SK.x0, SK.x1, SK.y0, SK.y1, bot - 0.05, bot);
+      K.b(basinM, SK.x0, SK.x1, SK.y0, SK.y0 + t, bot, 3); K.b(basinM, SK.x0, SK.x1, SK.y1 - t, SK.y1, bot, 3); K.b(basinM, SK.x0, SK.x0 + t, SK.y0 + t, SK.y1 - t, bot, 3); K.b(basinM, SK.x1 - t, SK.x1, SK.y0 + t, SK.y1 - t, bot, 3);
+      K.b(basinM, SK.xm - 0.04, SK.xm + 0.04, SK.y0 + t, SK.y1 - t, bot, 2.96);
+      [(SK.x0 + SK.xm) / 2, (SK.xm + SK.x1) / 2].forEach(X => { K.v(faucM, X, 27.5, bot, bot + 0.02, 0.15, 20); K.v(drainM, X, 27.5, bot + 0.02, bot + 0.04, 0.1, 20); });
+      K.done('ksink', 'Double-bowl sink and disposal');
+    })();
+    (function faucet() { // high-arc pull-down faucet with side lever, plus a soap dispenser
+      const K = kit(), X = 25.5, Y = 28.13, R = 0.3, top = 4.15;
+      K.v(faucM, X, Y, 3.12, 3.16, 0.11, 20); K.v(faucM, X, Y, 3.16, 3.5, 0.065, 16); K.v(faucM, X, Y, 3.5, top, 0.045, 14);
+      const arc = new T.TorusGeometry(R, 0.045, 10, 20, Math.PI); arc.rotateY(Math.PI / 2); arc.translate(X, top, -(Y - R)); K.g(faucM, arc);
+      K.v(faucM, X, Y - 2 * R, top - 0.2, top, 0.045, 14); K.v(faucM, X, Y - 2 * R, top - 0.52, top - 0.2, 0.06, 14); K.v(drainM, X, Y - 2 * R, top - 0.54, top - 0.52, 0.045, 14);
+      K.b(faucM, X + 0.06, X + 0.16, Y - 0.03, Y + 0.03, 3.3, 3.36); K.b(faucM, X + 0.13, X + 0.18, Y - 0.025, Y + 0.025, 3.3, 3.62);
+      const sx = 26.15; K.v(faucM, sx, Y, 3.12, 3.15, 0.07, 16); K.v(faucM, sx, Y, 3.15, 3.42, 0.04, 12); K.b(faucM, sx - 0.03, sx + 0.03, Y - 0.22, Y + 0.03, 3.42, 3.47);
+      K.done('ksink', 'Kitchen faucet');
+    })();
+    (function dishwasher() { // white door, control strip with pocket handle above it, kick plate
+      const K = kit(), F = front(K, 'Y', 26.5, -1), a = 26.8, b = 28.6;
+      F.p(glassM, a, b, TOE + 0.01, 2.97, 0, 0.02);
+      F.p(ap, a + 0.03, b - 0.03, TOE + 0.05, 2.4, 0, 0.085); F.p(ap, a + 0.03, b - 0.03, 2.46, 2.95, 0, 0.095); F.p(darkM, a + 0.05, b - 0.05, 2.4, 2.46, 0, 0.05);
+      F.p(darkM, b - 0.75, b - 0.15, 2.66, 2.76, 0.095, 0.115); [0, 1, 2, 3].forEach(i => F.p(greyM, a + 0.16 + i * 0.17, a + 0.27 + i * 0.17, 2.67, 2.75, 0.095, 0.115));
+      K.b(darkM, a + 0.03, b - 0.03, 26.6, 26.74, 0.02, TOE);
+      K.done('appl', 'Dishwasher');
+    })();
     const van = mat('vanity', '#bdb7ab', { shell: true, tex: 'panel' }), tubm = mat('tub', '#efe6d2', { shell: true }), wc = mat('toilet', '#f4f1e8', { shell: true });
     const V = (a, b, c, d, lab) => { box(a, b, c, d, 0, 2.75, van, 'vanity', lab, f); box(a - 0.05, b + 0.05, c - 0.05, d + 0.05, 2.75, 2.86, ctr, 'counter', lab + ' top', f, ts); };
     V(38.3, 42.4, 27.4, 29.1, 'Bath 3 vanity'); box(42.8, 44.2, 27.5, 29.1, 0, 1.4, wc, 'toilet', 'Bath 3 toilet', f); box(44.6, 47.2, 24.9, 29.1, 0, 1.7, tubm, 'tub', 'Bath 3 tub and shower', f);
