@@ -406,6 +406,12 @@
     });
     (H.patches || []).forEach(p => prism(p.pts, 0.04, 0.08, mat(floorComp[p.fl], floorCol[p.fl], { shell: true, slot: 'floor:' + p.room, tex: floorTex[p.fl] }), floorComp[p.fl], 'Floor', 'shell', { room: p.room, slot: 'floor:' + p.room, nopick: 0 }));
     (H.patches || []).filter(p => p.ceil).forEach(p => prism(p.pts, p.ceil + 0.012, p.ceil + 0.06, mat('framing', '#f2f2ee', { shell: true, tex: 'popcorn', dbl: true }), 'framing', 'Ceiling', 'ceil', { room: p.room }));
+    // floor under interior door and wall openings, so no bare slab shows in the thickness of the wall.
+    // It sits a hair below the room floors, which win wherever they overlap it.
+    { const rmAt = (X, Y) => H.rooms.find(q => X >= q[2] && X <= q[3] && Y >= q[4] && Y <= q[5] && q[0].indexOf('garage') !== 0) || null;
+      H.cuts.filter(k => k.h0 === 0 && /^(door|cdoor|sdoor|open)$/.test(k.k)).forEach(k => { const mid = (k.a + k.b) / 2, A = k.d === 'X' ? rmAt(mid, k.c - 0.75) : rmAt(k.c - 0.75, mid), B = k.d === 'X' ? rmAt(mid, k.c + 0.75) : rmAt(k.c + 0.75, mid);
+        const r = (A && A[6] === 'tile') ? A : (B && B[6] === 'tile') ? B : (A || B); if (!r) return; const fl = r[6], sl = 'floor:' + r[0], m = mat(floorComp[fl], floorCol[fl], { shell: true, slot: sl, tex: floorTex[fl] });
+        if (k.d === 'X') box(k.a, k.b, k.c - 0.62, k.c + 0.62, 0, 0.032, m, floorComp[fl], 'Floor at the doorway', 'shell', { room: r[0], slot: sl, noedge: 1 }); else box(k.c - 0.62, k.c + 0.62, k.a, k.b, 0, 0.032, m, floorComp[fl], 'Floor at the doorway', 'shell', { room: r[0], slot: sl, noedge: 1 }); }); }
     (H.solids || []).forEach(q => prism(q.pts, 0, q.h, mWall, 'ipaint', q.n, 'shell', { slot: 'walls' }));
     // exterior walls
     const mEx = mat('stucco', '#f4f4f0', { shell: true, slot: 'exterior', tex: 'stucco' }), mLine = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' }); let per = 0;
@@ -904,7 +910,7 @@
 
   // ---------- HTML overlays: room labels and pins ----------
   const labEl = $('labels'), pinEl = $('pins'); let pins = [], pinCb = null;
-  roomLabels.forEach(r => { const b = document.createElement('button'); b.className = 'rl'; b.type = 'button'; b.innerHTML = '<b></b><i></i>'; b.firstChild.textContent = r.name; b.lastChild.textContent = (r.w * SX).toFixed(0) + ' × ' + (r.d * SY).toFixed(0) + ' ft'; b.addEventListener('click', () => focusRoom(r.id)); labEl.appendChild(b); r.el = b; r.p = W(r.X, 0.6, r.Y); });
+  roomLabels.forEach(r => { const b = document.createElement('button'); b.className = 'rl'; b.type = 'button'; b.innerHTML = '<b></b><i></i>'; b.firstChild.textContent = r.name; b.lastChild.textContent = (r.w * SX).toFixed(0) + ' × ' + (r.d * SY).toFixed(0) + ' ft'; b.addEventListener('click', () => focusRoom(r.id)); labEl.appendChild(b); r.el = b; r.p = W(r.X, r.Y, 0.6); });
   function focusRoom(id) { const m = picks.find(p => p.userData.room === id && p.userData.slot !== undefined && p.userData.g === 'shell'); if (!m) return; if (st.walls === 'solid' && st.view !== 'walk') setWalls('open'); select(m); fit([m], { r: Math.max(30, Math.sqrt(m.userData.area || 100) * 3.2) }); emit('change'); }
   function setPins(list, cb) {
     pins = list; pinCb = cb; pinEl.innerHTML = '';
@@ -926,6 +932,7 @@
     roomLabels.forEach(r => project(r.p, r.el, showL && !(far && r.area < 90) && !(cur.r > 62 && r.area < 48)));
     labEl.classList.toggle('dim', st.walls === 'ghost');
     pins.forEach(p => project(p.p, p.el, st.view !== 'walk' || true));
+    if (typeof chipDoor !== 'undefined' && chipDoor && chipDoor.p) { v3.copy(chipDoor.p).project(cam); if (v3.z > 1) doorChip.style.display = 'none'; else { const cx = Math.max(-0.8, Math.min(0.8, v3.x)), cy = Math.max(-0.7, Math.min(0.75, v3.y)); doorChip.style.display = ''; doorChip.style.transform = 'translate(-50%,-50%) translate(' + ((cx + 1) / 2 * vw).toFixed(1) + 'px,' + ((1 - cy) / 2 * vh).toFixed(1) + 'px)'; } }
   }
 
   // ---------- minimap (walk mode) ----------
@@ -963,6 +970,26 @@
     const inv = new T.Matrix4().copy(c.matrixWorld).invert();
     [-10, 68].forEach(X => [-34, 80].forEach(Y => [-5, 18].forEach(hh => b.expandByPoint(v.set(X, hh, -Y).applyMatrix4(inv)))));
     c.left = b.min.x; c.right = b.max.x; c.bottom = b.min.y; c.top = b.max.y; c.near = Math.max(1, -b.max.z - 4); c.far = -b.min.z + 4; c.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; })();
-  window.TW = { st, H, Q, NOW, STAT, info, swapFor, on, setView, setWalls, setSys, solo, VIEWS, moveTo, fit, select, selectComp, focusRoom, meshesOf, anchorOf, setPins, setAsOf, setSwaps, setHeat, walkCmd, walkTo, walkPose, roomAt, W, touch, ym, ymStr, ymNice, sceneBg,
+  // ---------- closet and pantry doors that can be opened ----------
+  // "Open" hides the door panels and leaves an invisible stand-in in the opening, so the spot can still be clicked to close it again.
+  const doors = {};
+  picks.forEach(o => { const u = o.userData; if (u.c !== 'idoor' || u.noedge || !/closet door|pantry door|toilet room door/i.test(u.l || '') || /^Closet door \(/.test(u.l)) return; (doors[u.l] = doors[u.l] || { id: u.l, meshes: [], open: false }).meshes.push(o); u.door = u.l; });
+  const doorChip = document.createElement('button'); doorChip.type = 'button';
+  doorChip.style.cssText = 'position:absolute;left:0;top:0;z-index:6;display:none;font:600 13px/1 system-ui,sans-serif;padding:8px 12px;border-radius:16px;border:1px solid rgba(0,0,0,.25);background:#fff;color:#14242c;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;white-space:nowrap';
+  wrap.appendChild(doorChip); let chipDoor = null;
+  function doorBox(d) { return boxOf(d.meshes); }
+  function setDoor(id, open) { const d = doors[id]; if (!d || d.open === !!open) return; d.open = !!open;
+    d.meshes.forEach(m => { m.visible = !d.open; });
+    if (d.open && !d.proxy) { const b = doorBox(d), sz = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3());
+      d.proxy = new T.Mesh(new T.BoxGeometry(Math.max(sz.x, 0.1), sz.y, Math.max(sz.z, 0.1)), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); d.proxy.position.copy(c);
+      d.proxy.userData = { c: 'idoor', l: id, g: 'shell', door: id }; d.proxy.material.userData.lin = 1; G.shell.add(d.proxy); }
+    if (d.proxy) { d.proxy.visible = d.open; const i = picks.indexOf(d.proxy); if (d.open && i < 0) picks.push(d.proxy); if (!d.open && i > -1) picks.splice(i, 1); }
+    renderer.shadowMap.needsUpdate = true; if (st.sel && st.sel.label === id) select(d.open ? d.proxy : d.meshes[0]); touch(); emit('door', { id, open: d.open }); }
+  function toggleDoor(id) { const d = doors[id]; if (d) setDoor(id, !d.open); }
+  function doorChipUpdate() { const u = st.sel && st.sel.meshes && st.sel.meshes[0] && st.sel.meshes[0].userData, d = u && u.door && doors[u.door]; chipDoor = d || null;
+    if (!d) { doorChip.style.display = 'none'; return; } doorChip.textContent = d.open ? 'Close door' : 'Open door'; const b = doorBox(d), c = b.getCenter(new T.Vector3()); d.p = new T.Vector3(c.x, c.y + 0.6, c.z); touch(); }
+  doorChip.addEventListener('click', e => { e.stopPropagation(); if (chipDoor) toggleDoor(chipDoor.id); });
+  on('select', doorChipUpdate);
+  window.TW = { doors, setDoor, toggleDoor, st, H, Q, NOW, STAT, info, swapFor, on, setView, setWalls, setSys, solo, VIEWS, moveTo, fit, select, selectComp, focusRoom, meshesOf, anchorOf, setPins, setAsOf, setSwaps, setHeat, walkCmd, walkTo, walkPose, roomAt, W, touch, ym, ymStr, ymNice, sceneBg,
     focusPoint: (at, r) => { if (st.view === 'walk') setView('3d'); moveTo({ t: W(at[0], at[2], at[1]), r: r || 30, ph: 1.0 }); } };
 })();
