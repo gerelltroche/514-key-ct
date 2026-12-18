@@ -28,7 +28,7 @@ If your change needs a file you do not own, say so to the user and let that lane
 ## Workflow
 
 1. Work on your lane's branch, never directly on `main`.
-2. Start each session with `git fetch origin && git rebase origin/main`.
+2. Start each session with `git fetch origin && git merge origin/main`.
 3. Commit small and push. Every push that touches `app/` deploys a preview in about a minute:
    `https://gerelltroche.github.io/514-key-ct/preview/<branch>/`
 4. End every turn by giving the user that preview link and a short list of what to check.
