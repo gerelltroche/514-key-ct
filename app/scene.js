@@ -270,12 +270,12 @@
   const ROUGH = { tile: 0.38, bigtile: 0.32, quartz: 0.22, subway: 0.25, plank: 0.5, panel: 0.6, gdoor: 0.6, seam: 0.45, water: 0.06 };
   const ROUGHC = { appl: 0.4, ksink: 0.3, tub: 0.3, toilet: 0.3, lights: 0.5, trim: 0.65, idoor: 0.6, entry: 0.55, vanity: 0.6, cab: 0.6 };
   function mat(comp, color, o) {
-    o = o || {}; const key = comp + '|' + color + '|' + (o.slot || '') + '|' + (o.shell ? 1 : 0) + '|' + (o.op || 1) + (o.dbl ? 'd' : '') + '|' + (o.tex || '');
+    o = o || {}; const key = comp + '|' + color + '|' + (o.slot || '') + '|' + (o.shell ? 1 : 0) + '|' + (o.op || 1) + (o.dbl ? 'd' : '') + '|' + (o.tex || '') + (o.po ? '|po' + o.po : '');
     if (matIx[key]) return matIx[key];
     const op0 = o.op || 1, glassy = op0 < 1 && /window|slider|gblock|entry|shower/.test(comp);
     const rough = o.r != null ? o.r : glassy ? 0.08 : (ROUGH[o.tex] || ROUGHC[comp] || 0.9);
     const m = new T.MeshStandardMaterial({ color: lin(color), side: o.dbl ? T.DoubleSide : T.FrontSide, roughness: rough, metalness: o.mt != null ? o.mt : glassy ? 0.8 : 0 });
-    if (op0 >= 1) { m.polygonOffset = true; const ap = /^(trim|idoor|entry)$/.test(comp); m.polygonOffsetFactor = ap ? -1 : 1; m.polygonOffsetUnits = ap ? -2 : 1; }
+    if (op0 >= 1) { m.polygonOffset = true; const ap = /^(trim|idoor|entry)$/.test(comp); m.polygonOffsetFactor = ap ? -1 : 1; m.polygonOffsetUnits = ap ? -2 : 1; if (o.po) { m.polygonOffsetFactor = 1 - o.po; m.polygonOffsetUnits = 1 - 2 * o.po; } }   // po: wins the depth test over a coplanar face drawn with the default offset
     const rr = o.tex && TEX[o.tex] && TEX[o.tex].pbr ? TEX[o.tex].pbr.rough : rough, envI = glassy ? 1.5 : rr < 0.5 ? 0.7 : 0.32; m.envMapIntensity = envI;
     const op = o.op || 1; if (op < 1) { m.transparent = true; m.opacity = op; m.depthWrite = false; }
     m.userData.r0 = rough; deRepeat(m); if (o.tex) applyTex(m, o.tex);
@@ -372,7 +372,7 @@
   function runWall(d, c, pos, a, b, t, m, comp, label, extra, HW) {
     HW = HW || WALLH; { const cap = (H.wallCap || []).find(w => w.d === d && Math.abs(w.c - c) < 0.9 && a >= w.a - 0.6 && b <= w.b + 0.6); if (cap) HW = Math.min(HW, cap.h); }
     const K = H.cuts.filter(k => k.d === d && Math.abs(k.c - c) < 0.9 && k.b > a + 0.05 && k.a < b - 0.05).sort((p, q) => p.a - q.a);
-    const emitB = (p, q, lo, hi, ne) => { if (q - p < 0.03 || hi - lo < 0.03) return; if (lo === 0 && hi > 1 && comp === 'ipaint') AOS.push([d, pos, p, q, t]); if (lo === 0 && comp === 'ipaint' && hi > 1 && q - p > 0.25) { const bt = t / 2 + 0.05; if (d === 'X') box(p + 0.01, q - 0.01, pos - bt, pos + bt, 0.04, 0.36, mTrim, 'trim', 'Baseboard', 'shell', { noedge: 1 }); else box(pos - bt, pos + bt, p + 0.01, q - 0.01, 0.04, 0.36, mTrim, 'trim', 'Baseboard', 'shell', { noedge: 1 }); } const ex = ne ? Object.assign({ noedge: 1 }, extra || {}) : extra; if (d === 'X') box(p, q, pos - t / 2, pos + t / 2, lo, hi, m, comp, label, 'shell', ex); else box(pos - t / 2, pos + t / 2, p, q, lo, hi, m, comp, label, 'shell', ex); };
+    const emitB = (p, q, lo, hi, ne) => { if (q - p < 0.03 || hi - lo < 0.03) return; if (lo === 0 && hi > 1 && comp === 'ipaint' && q - p > 0.45) AOS.push([d, pos, p, q, t]);   /* no contact shading for the stub ends of a wall beside an opening: it drew a dark band across the threshold */ if (lo === 0 && comp === 'ipaint' && hi > 1 && q - p > 0.25) { const bt = t / 2 + 0.05; if (d === 'X') box(p + 0.01, q - 0.01, pos - bt, pos + bt, 0.04, 0.36, mTrim, 'trim', 'Baseboard', 'shell', { noedge: 1 }); else box(pos - bt, pos + bt, p + 0.01, q - 0.01, 0.04, 0.36, mTrim, 'trim', 'Baseboard', 'shell', { noedge: 1 }); } const ex = ne ? Object.assign({ noedge: 1 }, extra || {}) : extra; if (d === 'X') box(p, q, pos - t / 2, pos + t / 2, lo, hi, m, comp, label, 'shell', ex); else box(pos - t / 2, pos + t / 2, p, q, lo, hi, m, comp, label, 'shell', ex); };
     const solid = (a1, b1, h0, h1) => { if (b1 - a1 < 0.03 || h1 - h0 < 0.03) return; if (HW <= 9.01 || h1 <= 8) { emitB(a1, b1, h0, h1); return; }
       emitB(a1, b1, h0, 8); upperWall(d, pos, t, a1, b1, Math.max(h0, 8), h1, h1 >= HW - 0.01, m, comp, label, extra); };
     let cur = a;
@@ -397,10 +397,30 @@
     const floorCol = { tile: '#eaddca', carpet: '#7d6a58', concrete: '#a9a9a4' }, floorComp = { tile: 'tile', carpet: 'carpet', concrete: 'slab' };
     const mWall = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' }), floorTex = { tile: 'tile', carpet: 'carpet', concrete: 'concrete' };
     const WREQ = [];
+    // Every finished floor is one plane at FLT. Rectangles never overlap: a later piece is cut back to what earlier ones left free
+    // (tile rooms claim first), so there are no coplanar duplicates, no steps and no bare slab between adjoining rooms.
+    const FLT = 0.04, FLR = [];
+    const freeOf = rc => { let out = [rc]; FLR.forEach(c => { out = out.reduce((acc, q) => { if (c[0] >= q[1] - 1e-4 || c[1] <= q[0] + 1e-4 || c[2] >= q[3] - 1e-4 || c[3] <= q[2] + 1e-4) { acc.push(q); return acc; }
+      const a = Math.max(q[0], c[0]), b = Math.min(q[1], c[1]); if (c[0] > q[0] + 1e-4) acc.push([q[0], c[0], q[2], q[3]]); if (c[1] < q[1] - 1e-4) acc.push([c[1], q[1], q[2], q[3]]); if (c[2] > q[2] + 1e-4) acc.push([a, b, q[2], c[2]]); if (c[3] < q[3] - 1e-4) acc.push([a, b, c[3], q[3]]); return acc; }, []); });
+      out = out.filter(q => q[1] - q[0] > 0.004 && q[3] - q[2] > 0.004).sort((p, q) => (q[1] - q[0]) * (q[3] - q[2]) - (p[1] - p[0]) * (p[3] - p[2])); out.forEach(q => FLR.push(q)); return out; };
+    const flPieces = {}; H.rooms.filter(r => r[6] === 'tile').concat(H.rooms.filter(r => r[6] !== 'tile')).forEach(r => { flPieces[r[0]] = freeOf([r[2], r[3], r[4], r[5]]); });
+    // floor under interior door and wall openings, so no bare slab shows in the thickness of the wall: the part of a strip no room already covers
+    const flDoor = []; { const rmAt = (X, Y) => H.rooms.find(q => X >= q[2] && X <= q[3] && Y >= q[4] && Y <= q[5] && q[0].indexOf('garage') !== 0) || null;
+      H.cuts.filter(k => k.h0 === 0 && /^(door|cdoor|sdoor|open)$/.test(k.k)).forEach(k => { const mid = (k.a + k.b) / 2, A = k.d === 'X' ? rmAt(mid, k.c - 0.75) : rmAt(k.c - 0.75, mid), B = k.d === 'X' ? rmAt(mid, k.c + 0.75) : rmAt(k.c + 0.75, mid);
+        const r = (A && A[6] === 'tile') ? A : (B && B[6] === 'tile') ? B : (A || B); if (r) flDoor.push([r, freeOf(k.d === 'X' ? [k.a, k.b, k.c - 0.62, k.c + 0.62] : [k.c - 0.62, k.c + 0.62, k.a, k.b])]); }); }
+    // One flat rectangle of floor. Its vertices fall on every plan line any floor rectangle uses, so neighbours share vertices exactly
+    // and no pinholes open along the joints. UVs are plan feet, so the tile grid runs through from room to room.
+    const flX = [], flY = []; FLR.forEach(q => { flX.push(q[0], q[1]); flY.push(q[2], q[3]); });
+    const flAx = (arr, a, b) => arr.filter(v => v > a + 1e-4 && v < b - 1e-4).concat([a, b]).sort((p, q) => p - q).filter((v, i, s) => !i || v - s[i - 1] > 1e-4);
+    function floorRect(q, m, comp, label, extra) { const xs = flAx(flX, q[0], q[1]), ys = flAx(flY, q[2], q[3]), nx = xs.length, P = [], U = [], N = [], I = [];
+      ys.forEach(y => xs.forEach(x => { P.push(x, FLT, -y); U.push(x, y); N.push(0, 1, 0); }));
+      for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; I.push(a, b, c, b, d, c); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(I);
+      const me = reg(new T.Mesh(g, m), comp, label, 'shell', extra); me.castShadow = false; return me; }
     H.rooms.forEach(r => {
       const [id, name, x0, x1, y0, y1, fl, ch, note] = r, area = (x1 - x0) * (y1 - y0);
       const slot = id.indexOf('garage') === 0 ? null : 'floor:' + id;
-      box(x0, x1, y0, y1, 0, 0.04, mat(floorComp[fl], floorCol[fl], { shell: true, slot: slot, tex: floorTex[fl] }), floorComp[fl], name + ' floor', 'shell', { room: id, slot: slot, area: area });
+      flPieces[id].forEach(q => floorRect(q, mat(floorComp[fl], floorCol[fl], { shell: true, slot: slot, tex: floorTex[fl] }), floorComp[fl], name + ' floor', { room: id, slot: slot, area: area }));
       ceilMesh(x0, x1, y0, y1, ch, name + ' ceiling, about ' + ch + ' ft at its highest', id);
       if (id.indexOf('garage') !== 0) { Q.floor[id] = { fl, area }; Q.perim += 2 * (x1 - x0 + y1 - y0); Q.wallArea += 2 * (x1 - x0 + y1 - y0) * Math.min(ch, 9.5); }
       // interior walls on the four sides, skipped where the side is the exterior envelope
@@ -420,14 +440,10 @@
         if (sg.dbl) { leaf(a, (b - a) / 2, 1.9); leaf(b, (b - a) / 2, Math.PI - 1.9); } else leaf(a, b - a, 1.75); }
       else { piece(-0.2, L + 0.2, 0, sg.h); if (sg.panel) piece(sg.panel[0], sg.panel[1], 0, 6.7, mDoor, 'idoor', sg.n, t + 0.16, {}); }
     });
-    (H.patches || []).forEach(p => prism(p.pts, 0.04, 0.08, mat(floorComp[p.fl], floorCol[p.fl], { shell: true, slot: 'floor:' + p.room, tex: floorTex[p.fl] }), floorComp[p.fl], 'Floor', 'shell', { room: p.room, slot: 'floor:' + p.room, nopick: 0 }));
+    // angled floor patches lie in the same plane as the room floors (their top-face UVs are plan feet, like the boxes) and win the depth test where they cover one
+    (H.patches || []).forEach((p, i) => prism(p.pts, 0, FLT, mat(floorComp[p.fl], floorCol[p.fl], { shell: true, slot: 'floor:' + p.room, tex: floorTex[p.fl], po: 1 + i % 2 }), floorComp[p.fl], 'Floor', 'shell', { room: p.room, slot: 'floor:' + p.room, nopick: 0 }));
     (H.patches || []).filter(p => p.ceil).forEach(p => prism(p.pts, p.ceil + 0.012, p.ceil + 0.06, mat('framing', '#f2f2ee', { shell: true, tex: 'popcorn', dbl: true }), 'framing', 'Ceiling', 'ceil', { room: p.room }));
-    // floor under interior door and wall openings, so no bare slab shows in the thickness of the wall.
-    // It sits a hair below the room floors, which win wherever they overlap it.
-    { const rmAt = (X, Y) => H.rooms.find(q => X >= q[2] && X <= q[3] && Y >= q[4] && Y <= q[5] && q[0].indexOf('garage') !== 0) || null;
-      H.cuts.filter(k => k.h0 === 0 && /^(door|cdoor|sdoor|open)$/.test(k.k)).forEach(k => { const mid = (k.a + k.b) / 2, A = k.d === 'X' ? rmAt(mid, k.c - 0.75) : rmAt(k.c - 0.75, mid), B = k.d === 'X' ? rmAt(mid, k.c + 0.75) : rmAt(k.c + 0.75, mid);
-        const r = (A && A[6] === 'tile') ? A : (B && B[6] === 'tile') ? B : (A || B); if (!r) return; const fl = r[6], sl = 'floor:' + r[0], m = mat(floorComp[fl], floorCol[fl], { shell: true, slot: sl, tex: floorTex[fl] });
-        if (k.d === 'X') box(k.a, k.b, k.c - 0.62, k.c + 0.62, 0, 0.032, m, floorComp[fl], 'Floor at the doorway', 'shell', { room: r[0], slot: sl, noedge: 1 }); else box(k.c - 0.62, k.c + 0.62, k.a, k.b, 0, 0.032, m, floorComp[fl], 'Floor at the doorway', 'shell', { room: r[0], slot: sl, noedge: 1 }); }); }
+    flDoor.forEach(([r, ps]) => { const fl = r[6], sl = 'floor:' + r[0], m = mat(floorComp[fl], floorCol[fl], { shell: true, slot: sl, tex: floorTex[fl] }); ps.forEach(q => floorRect(q, m, floorComp[fl], 'Floor at the doorway', { room: r[0], slot: sl, noedge: 1 })); });
     (H.solids || []).forEach(q => prism(q.pts, 0, q.h, mWall, 'ipaint', q.n, 'shell', { slot: 'walls' }));
     // exterior walls
     const mEx = mat('stucco', '#f4f4f0', { shell: true, slot: 'exterior', tex: 'stucco' }), mLine = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' }); let per = 0;
@@ -1103,7 +1119,7 @@
     meshes.forEach(o => { if (!o.isMesh) return; const m = new T.Mesh(o.geometry, grp === selGrp ? hlMat : hvMat); o.updateWorldMatrix(true, false); m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); m.renderOrder = 10; grp.add(m); });
     touch();
   }
-  function sameThing(o) { const u = o.userData; if (u.room && u.slot) return [o]; return picks.filter(p => p.userData.c === u.c && p.userData.l === u.l); }
+  function sameThing(o) { const u = o.userData; if (u.room && u.slot) return picks.filter(p => p.userData.room === u.room && p.userData.slot === u.slot && p.userData.l === u.l); return picks.filter(p => p.userData.c === u.c && p.userData.l === u.l); }
   function meshesOf(comp) { return picks.filter(p => p.userData.c === comp && !p.userData.nopick); }
   function select(o, opts) {
     if (!o) { st.sel = null; setHL(selGrp, []); emit('select', null); return; }
