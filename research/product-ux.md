@@ -1,6 +1,6 @@
 # Product and UX research for the house app
 
-What this file is: the conclusions of four research passes (buyer needs, owner needs, 3D viewer UX, information surfacing) that shaped the app's Buying and Owning modes, recovered from the chat in which they were run. The full research notes were saved in that session's workspace (`research_notes/Home twin product UX/`, including `3d_viewer_ux.md` and `information_surfacing.md`) and are not in this repo.
+What this file is: the conclusions of four research passes (buyer needs, owner needs, 3D viewer UX, information surfacing) that shaped the app's Buying and Owning modes, recovered from the chat in which they were run. The full research notes are in [`product-ux/`](product-ux/).
 
 Last updated 2026-12-18.
 
