@@ -14,8 +14,9 @@ on:
 permissions:
   contents: write
 
+# One queue per branch: a lane's newer push replaces its own older one, never another lane's.
 concurrency:
-  group: pages-deploy
+  group: pages-deploy-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -34,35 +35,36 @@ jobs:
           SLUG=$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._-' '-')
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git ls-remote --exit-code --heads "$REPO_URL" gh-pages >/dev/null 2>&1; then
-            git clone --quiet --depth 1 --branch gh-pages "$REPO_URL" site
-          else
-            mkdir site && git -C site init --quiet -b gh-pages && git -C site remote add origin "$REPO_URL"
-          fi
-          if [ "$BRANCH" = "main" ]; then
-            find site -mindepth 1 -maxdepth 1 ! -name .git ! -name preview -exec rm -rf {} +
-            DEST=site
-          else
-            DEST="site/preview/$SLUG"
-            rm -rf "$DEST" && mkdir -p "$DEST"
-          fi
-          cp -a app/. "$DEST"/
-          printf '{"branch":"%s","commit":"%s","built":"%s"}\n' "$BRANCH" "$SHA" "$(date -u +%FT%TZ)" > "$DEST/version.json"
-          touch site/.nojekyll
-          mkdir -p site/preview
-          {
-            echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Branch previews</title>'
-            echo '<body style="font:16px/1.6 system-ui;margin:2rem;max-width:40rem"><h1>Branch previews</h1><p><a href="../">main (live site)</a></p><ul>'
-            for d in site/preview/*/; do [ -d "$d" ] || continue; n=$(basename "$d"); echo "<li><a href=\"./$n/\">$n</a></li>"; done
-            echo '</ul></body>'
-          } > site/preview/index.html
-          cd site
-          git add -A
-          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
-          git commit --quiet -m "Deploy $BRANCH @ ${SHA:0:7}"
-          for i in 1 2 3; do
-            if git push --quiet origin gh-pages; then exit 0; fi
-            git pull --quiet --rebase origin gh-pages || true
+          # Lanes push at the same time, so rebuild on the newest gh-pages and retry if another deploy got in first.
+          for attempt in 1 2 3 4 5 6; do
+            rm -rf site
+            if git ls-remote --exit-code --heads "$REPO_URL" gh-pages >/dev/null 2>&1; then
+              git clone --quiet --depth 1 --branch gh-pages "$REPO_URL" site
+            else
+              mkdir site && git -C site init --quiet -b gh-pages && git -C site remote add origin "$REPO_URL"
+            fi
+            if [ "$BRANCH" = "main" ]; then
+              find site -mindepth 1 -maxdepth 1 ! -name .git ! -name preview -exec rm -rf {} +
+              DEST=site
+            else
+              DEST="site/preview/$SLUG"
+              rm -rf "$DEST" && mkdir -p "$DEST"
+            fi
+            cp -a app/. "$DEST"/
+            printf '{"branch":"%s","commit":"%s","built":"%s"}\n' "$BRANCH" "$SHA" "$(date -u +%FT%TZ)" > "$DEST/version.json"
+            touch site/.nojekyll
+            mkdir -p site/preview
+            {
+              echo '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Branch previews</title>'
+              echo '<body style="font:16px/1.6 system-ui;margin:2rem;max-width:40rem"><h1>Branch previews</h1><p><a href="../">main (live site)</a></p><ul>'
+              for d in site/preview/*/; do [ -d "$d" ] || continue; n=$(basename "$d"); echo "<li><a href=\"./$n/\">$n</a></li>"; done
+              echo '</ul></body>'
+            } > site/preview/index.html
+            git -C site add -A
+            if git -C site diff --cached --quiet; then echo "No changes"; exit 0; fi
+            git -C site commit --quiet -m "Deploy $BRANCH @ ${SHA:0:7}"
+            if git -C site push --quiet origin gh-pages; then exit 0; fi
+            echo "Another deploy landed first, retrying ($attempt)"; sleep $((attempt * 3))
           done
           exit 1
 
