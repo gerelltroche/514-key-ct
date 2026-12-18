@@ -22,4 +22,4 @@ Last updated 2026-12-18. The routes in `app/scene.js` are estimates: nothing her
 
 ## Checking the routes
 
-`TW.routes` lists every estimated route as 3D points. A check run on 2026-12-18 sampled all plumbing, drain-vent and electrical routes every two inches and classed each point as under the slab, outside, attic, inside a wall, or inside a cabinet. One point of about 11,900 fell in open air: a two-inch gap between the laundry wall and the kitchen half wall in the model.
+`TW.routes` lists every estimated route as 3D points. A check run on 2026-12-18 sampled all plumbing, drain-vent and electrical routes every two inches and classed each point as under the slab, outside, attic, inside a wall, or inside a cabinet. One point of about 11,200 fell in open air: a two-inch gap between the laundry wall and the kitchen half wall in the model.
