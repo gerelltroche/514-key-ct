@@ -84,14 +84,25 @@
   const ridge = v => 1 - Math.abs(2 * v - 1);            // 1 on the 0.5 contour of a noise field: veins, caustics, trowel marks
   // Each generator returns { a: albedo 0..1, b: height 0..1 | 'same' | null }  ('same' = reuse the albedo canvas as bumpMap, no extra memory)
   const GEN = {
-    // 13 in. ceramic, 4x4 tiles per 4.33 ft, 128 px per tile, ~1/4 in. light grout, pillowed edges
+    // 16 in. glazed ceramic laid square to the walls (measured from the walkthrough: 4.45 tiles across the 6 ft front door unit, 3.65 across the gallery).
+    // 4x4 tiles per 5.417 ft (16-1/4 in. module), 128 px per tile, ~1/4 in. gray-taupe grout. One even tone: only a faint cloud that runs across tiles.
     tile(w, h) {
-      const a = new Float32Array(w * h), b = new Float32Array(w * h), P = w / 4, mot = fbm(w, h, 6, 6, 3, 0.55), fine = fbm(w, h, 128, 128, 2, 0.5, 1), tone = [], lip = [];
-      for (let i = 0; i < 16; i++) { tone.push(0.925 + rnd() * 0.06); lip.push(rnd() * 0.06); }
+      const a = new Float32Array(w * h), b = new Float32Array(w * h), P = w / 4, mot = fbm(w, h, 3, 3, 3, 0.5), cl = fbm(w, h, 20, 20, 2, 0.5), fine = fbm(w, h, 128, 128, 1, 0.5, 1), tone = [];
+      for (let i = 0; i < 16; i++) tone.push(0.952 + rnd() * 0.012);
       for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
-        const tx = x % P, ty = y % P, k = ((y / P) | 0) * 4 + ((x / P) | 0), d = Math.min(tx, P - 1 - tx, ty, P - 1 - ty), e = sstep(1, 3, d), pil = sstep(1, 7, d);
-        a[p] = (0.80 + 0.07 * fine[p]) * (1 - e) + e * (tone[k] + 0.05 * (mot[p] - 0.5) + 0.025 * (fine[p] - 0.5) - 0.035 * (1 - pil));
-        b[p] = (0.15 + 0.15 * fine[p]) * (1 - e) + e * (0.55 + 0.37 * pil + lip[k] + 0.02 * fine[p]);
+        const tx = x % P, ty = y % P, k = ((y / P) | 0) * 4 + ((x / P) | 0), d = Math.min(tx, P - 1 - tx, ty, P - 1 - ty), e = sstep(0.2, 1.5, d), pil = sstep(1, 6, d);
+        a[p] = (0.55 + 0.07 * fine[p]) * (1 - e) + e * (tone[k] + 0.030 * (mot[p] - 0.5) + 0.022 * (cl[p] - 0.5) + 0.012 * (fine[p] - 0.5) - 0.02 * (1 - pil));
+        b[p] = (0.20 + 0.10 * fine[p]) * (1 - e) + e * (0.62 + 0.36 * pil + 0.02 * cl[p]);
+      }
+      return { a, b };
+    },
+    // fireplace surround: matte beige stone-look ceramic, 2x2 tiles of 128 px, wide (3/8 in.) light sanded grout, cloudy travertine-like mottling
+    ftile(w, h) {
+      const a = new Float32Array(w * h), b = new Float32Array(w * h), P = w / 2, mot = fbm(w, h, 5, 5, 4, 0.6), str = fbm(w, h, 4, 24, 2, 0.5), fine = fbm(w, h, 128, 128, 1, 0.5, 1), tone = [0, 1, 2, 3].map(() => 0.865 + rnd() * 0.03);
+      for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
+        const tx = x % P, ty = y % P, k = ((y / P) | 0) * 2 + ((x / P) | 0), d = Math.min(tx, P - 1 - tx, ty, P - 1 - ty), e = sstep(1.2, 2.8, d), pil = sstep(2, 7, d);
+        a[p] = (0.93 + 0.05 * fine[p]) * (1 - e) + e * (tone[k] + 0.085 * (mot[p] - 0.5) + 0.035 * (str[p] - 0.5) + 0.03 * (fine[p] - 0.5) - 0.03 * (1 - pil));
+        b[p] = (0.25 + 0.10 * fine[p]) * (1 - e) + e * (0.60 + 0.34 * pil + 0.06 * mot[p]);
       }
       return { a, b };
     },
@@ -164,13 +175,15 @@
           x += dx + cv * s * -dy; y += dy + cv * s * dx; } }
       return { a, b: 'same' };
     },
-    // white quartz: long soft gray veins (contours of a fractal field, faded in and out), secondary hairlines, fine fleck
+    // polished white quartz (Calacatta look): a few long, soft gray veins that fade in and out, a faint halo, rare hairlines; no fleck (it read as dirt)
     quartz(w, h) {
-      const a = new Float32Array(w * h), f1 = fbm(w, h, 2, 2, 4, 0.5), f2 = fbm(w, h, 3, 3, 4, 0.55), m1 = fbm(w, h, 3, 3, 2), m2 = fbm(w, h, 4, 4, 2), fl = fbm(w, h, 256, 256, 1, 0.5, 1), cl = fbm(w, h, 5, 5, 3);
-      for (let p = 0; p < a.length; p++) {
-        const v1 = Math.max(0, 1 - Math.abs(f1[p] - 0.5) * 55), halo = Math.max(0, 1 - Math.abs(f1[p] - 0.5) * 9), v2 = Math.max(0, 1 - Math.abs(f2[p] - 0.47) * 110);
-        const k1 = sstep(0.35, 0.65, m1[p]), k2 = sstep(0.45, 0.7, m2[p]);
-        a[p] = 0.97 - 0.30 * v1 * v1 * k1 - 0.07 * halo * halo * k1 - 0.16 * v2 * k2 - 0.03 * cl[p] - 0.05 * sstep(0.8, 0.95, fl[p]);
+      const a = new Float32Array(w * h), f1 = fbm(w, h, 2, 2, 3, 0.42), f2 = fbm(w, h, 3, 3, 3, 0.5), m1 = fbm(w, h, 2, 2, 2), m2 = fbm(w, h, 3, 3, 2), cl = fbm(w, h, 4, 4, 3);
+      // distance to a contour in pixels (field value over gradient length), so a vein keeps one width instead of pooling where the field is flat
+      const dist = (f, c, x, y, p) => { const gx = f[y * w + (x + 1) % w] - f[y * w + (x + w - 1) % w], gy = f[((y + 1) % h) * w + x] - f[((y + h - 1) % h) * w + x]; const g = 0.5 * Math.sqrt(gx * gx + gy * gy); return g < 0.0015 ? 99 : Math.abs(f[p] - c) / g; };
+      for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
+        const d1 = dist(f1, 0.5, x, y, p), d2 = dist(f2, 0.46, x, y, p), v1 = Math.max(0, 1 - d1 / 1.6), halo = Math.max(0, 1 - d1 / 9), v2 = Math.max(0, 1 - d2 / 1.1);
+        const k1 = sstep(0.30, 0.55, m1[p]), k2 = sstep(0.45, 0.70, m2[p]);
+        a[p] = 0.975 - 0.30 * v1 * k1 - 0.045 * halo * halo * k1 - 0.13 * v2 * k2 - 0.02 * cl[p];
       }
       return { a, b: null };
     },
@@ -232,7 +245,8 @@
     if (was !== (m.map ? 1 : 0) + (m.bumpMap ? 2 : 0)) m.needsUpdate = true; }
   const TEX = {
     //                 name       ft/tile u, v   px w, h   roughness   relief(ft)  anisotropy  anti-repeat
-    tile:     mkPBR('tile',     4.333, 4.333, 512, 512, { rough: 0.35, bs: 0.020, ani: 8 }),
+    tile:     mkPBR('tile',     5.4167, 5.4167, 512, 512, { rough: 0.27, bs: 0.012, ani: 8, macro: 0.02 }),
+    ftile:    mkPBR('ftile',    2.4,   2.4,   256, 256, { rough: 0.55, bs: 0.012, ani: 8 }),
     carpet:   mkPBR('carpet',   2.5,   2.5,   256, 256, { rough: 0.97, bs: 0.012, ani: 8, macro: 0.10 }),
     paint:    mkPBR('paint',    2,     2,     256, 256, { rough: 0.88, bs: 0.004, ani: 4, macro: 0.03 }),
     popcorn:  mkPBR('popcorn',  2.5,   2.5,   256, 256, { rough: 1.00, bs: 0.020, ani: 4 }),
@@ -241,7 +255,7 @@
     concrete: mkPBR('concrete', 8,     8,     512, 512, { rough: 0.90, bs: 0.010, ani: 8, macro: 0.08 }),
     deck:     mkPBR('deck',     5,     5,     512, 512, { rough: 0.85, bs: 0.012, ani: 8, macro: 0.05 }),
     grass:    mkPBR('grass',    8,     8,     512, 512, { rough: 1.00, bs: 0.030, ani: 8, macro: 0.22 }),
-    quartz:   mkPBR('quartz',   6,     6,     512, 512, { rough: 0.22, ani: 4 }),
+    quartz:   mkPBR('quartz',   8,     8,     512, 512, { rough: 0.11, ani: 4 }),
     panel:    mkPBR('panel',    1.5,   3,     256, 512, { rough: 0.50, bs: 0.030, ani: 4 }),
     subway:   mkPBR('subway',   1,     0.5,   256, 256, { rough: 0.12, bs: 0.008, ani: 4 }),
     water:    mkPBR('water',    7,     7,     256, 256, { rough: 0.06, ani: 4 }),
@@ -251,6 +265,7 @@
     gdoor: mkTex(4, 1.75, 244, g => { g.strokeStyle = gray(182); g.lineWidth = 5; g.strokeRect(14, 44, 100, 168); g.strokeRect(142, 44, 100, 168); g.fillStyle = gray(150); g.fillRect(0, 250, 256, 6); }),
     plank: mkTex(4, 4, 225, g => { for (let i = 0; i < 8; i++) { let y = -rnd() * 120; while (y < 256) { const l = 90 + rnd() * 120; g.fillStyle = gray(196 + Math.round(rnd() * 50)); g.fillRect(i * 32, y, 31, l - 1); y += l; } } g.fillStyle = gray(150); for (let i = 0; i < 8; i++) g.fillRect(i * 32 + 31, 0, 1.5, 256); speck(g, 900, 185, 245, 1.5); }),
   };
+  TEX.tile.offset.set(0.0015, 0.0215); if (TEX.tile.pbr.bump) TEX.tile.pbr.bump.offset.copy(TEX.tile.offset);   // phase: grout lines at X = 35.2 + n*1.354 (full tile off the gallery's north wall) and Y = 5.3 + n*1.354 (front threshold)
   function uvFeet(g, w, h, d, ox, oy) { const uv = g.attributes.uv, dm = [[d, h, oy, 0], [d, h, oy, 0], [w, d, ox, oy], [w, d, ox, oy], [w, h, ox, 0], [w, h, ox, 0]]; for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * dm[f][0] + dm[f][2], uv.getY(i) * dm[f][1] + dm[f][3]); } }
   const ROUGH = { tile: 0.38, bigtile: 0.32, quartz: 0.22, subway: 0.25, plank: 0.5, panel: 0.6, gdoor: 0.6, seam: 0.45, water: 0.06 };
   const ROUGHC = { appl: 0.4, ksink: 0.3, tub: 0.3, toilet: 0.3, lights: 0.5, trim: 0.65, idoor: 0.6, entry: 0.55, vanity: 0.6, cab: 0.6 };
@@ -378,7 +393,7 @@
     const sh = new T.Shape(); env.forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1]));
     const sg = new T.ExtrudeGeometry(sh, { depth: 0.33, bevelEnabled: false }); sg.rotateX(-Math.PI / 2); sg.translate(0, -0.34, 0);
     reg(new T.Mesh(sg, mat('slab', '#b9b7b0', { shell: true, tex: 'concrete' })), 'slab', 'Concrete slab', 'shell');
-    const floorCol = { tile: '#ece7dc', carpet: '#7d6a58', concrete: '#a9a9a4' }, floorComp = { tile: 'tile', carpet: 'carpet', concrete: 'slab' };
+    const floorCol = { tile: '#eaddca', carpet: '#7d6a58', concrete: '#a9a9a4' }, floorComp = { tile: 'tile', carpet: 'carpet', concrete: 'slab' };
     const mWall = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' }), floorTex = { tile: 'tile', carpet: 'carpet', concrete: 'concrete' };
     const WREQ = [];
     H.rooms.forEach(r => {
@@ -406,6 +421,12 @@
     });
     (H.patches || []).forEach(p => prism(p.pts, 0.04, 0.08, mat(floorComp[p.fl], floorCol[p.fl], { shell: true, slot: 'floor:' + p.room, tex: floorTex[p.fl] }), floorComp[p.fl], 'Floor', 'shell', { room: p.room, slot: 'floor:' + p.room, nopick: 0 }));
     (H.patches || []).filter(p => p.ceil).forEach(p => prism(p.pts, p.ceil + 0.012, p.ceil + 0.06, mat('framing', '#f2f2ee', { shell: true, tex: 'popcorn', dbl: true }), 'framing', 'Ceiling', 'ceil', { room: p.room }));
+    // floor under interior door and wall openings, so no bare slab shows in the thickness of the wall.
+    // It sits a hair below the room floors, which win wherever they overlap it.
+    { const rmAt = (X, Y) => H.rooms.find(q => X >= q[2] && X <= q[3] && Y >= q[4] && Y <= q[5] && q[0].indexOf('garage') !== 0) || null;
+      H.cuts.filter(k => k.h0 === 0 && /^(door|cdoor|sdoor|open)$/.test(k.k)).forEach(k => { const mid = (k.a + k.b) / 2, A = k.d === 'X' ? rmAt(mid, k.c - 0.75) : rmAt(k.c - 0.75, mid), B = k.d === 'X' ? rmAt(mid, k.c + 0.75) : rmAt(k.c + 0.75, mid);
+        const r = (A && A[6] === 'tile') ? A : (B && B[6] === 'tile') ? B : (A || B); if (!r) return; const fl = r[6], sl = 'floor:' + r[0], m = mat(floorComp[fl], floorCol[fl], { shell: true, slot: sl, tex: floorTex[fl] });
+        if (k.d === 'X') box(k.a, k.b, k.c - 0.62, k.c + 0.62, 0, 0.032, m, floorComp[fl], 'Floor at the doorway', 'shell', { room: r[0], slot: sl, noedge: 1 }); else box(k.c - 0.62, k.c + 0.62, k.a, k.b, 0, 0.032, m, floorComp[fl], 'Floor at the doorway', 'shell', { room: r[0], slot: sl, noedge: 1 }); }); }
     (H.solids || []).forEach(q => prism(q.pts, 0, q.h, mWall, 'ipaint', q.n, 'shell', { slot: 'walls' }));
     // exterior walls
     const mEx = mat('stucco', '#f4f4f0', { shell: true, slot: 'exterior', tex: 'stucco' }), mLine = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' }); let per = 0;
@@ -466,26 +487,148 @@
     const f = 'fix', cs = { slot: 'cab' }, ts = { slot: 'counter' };
     // Kitchen, traced from the tour's top-down scan and checked against the video.
     const spl = mat('splash', '#fafafa', { shell: true, tex: 'subway' }), hw = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' }), ws = { slot: 'walls' };
+    // Detail kit: small parts are merged into one mesh per material and object, so the kitchen stays a few dozen meshes.
+    const kit = () => { const by = new Map(), K = {
+      g(m, geo) { const n = geo.index ? geo.toNonIndexed() : geo; if (!by.has(m)) by.set(m, []); by.get(m).push(n); return K; },
+      b(m, X0, X1, Y0, Y1, h0, h1) { const g = new T.BoxGeometry(Math.abs(X1 - X0), Math.abs(h1 - h0), Math.abs(Y1 - Y0)); g.translate((X0 + X1) / 2, (h0 + h1) / 2, -(Y0 + Y1) / 2); return K.g(m, g); },
+      // vertical cylinder
+      v(m, X, Y, h0, h1, r, seg) { const g = new T.CylinderGeometry(r, r, h1 - h0, seg || 14); g.translate(X, (h0 + h1) / 2, -Y); return K.g(m, g); },
+      done(comp, label, extra) { by.forEach((list, m) => { const geo = new T.BufferGeometry();
+        ['position', 'normal', 'uv'].forEach(a => { const n = list.reduce((s, g) => s + g.attributes[a].array.length, 0), arr = new Float32Array(n); let o = 0; list.forEach(g => { arr.set(g.attributes[a].array, o); o += g.attributes[a].array.length; }); geo.setAttribute(a, new T.BufferAttribute(arr, a === 'uv' ? 2 : 3)); });
+        reg(new T.Mesh(geo, m), comp, label, f, typeof extra === 'function' ? extra(m) : extra); }); by.clear(); } }; return K; };
+    // A front: the plane X = c or Y = c with outward direction s. p() adds a plate from d0 to d1 proud of it, k() a round knob or pin.
+    const front = (K, ax, c, s) => ({
+      p(m, a, b, h0, h1, d0, d1) { return ax === 'X' ? K.b(m, c + s * d0, c + s * d1, a, b, h0, h1) : K.b(m, a, b, c + s * d0, c + s * d1, h0, h1); },
+      k(m, u, h, r, d0, len, seg) { const g = new T.CylinderGeometry(r, r, len, seg || 10), q = c + s * (d0 + len / 2); if (ax === 'X') { g.rotateZ(Math.PI / 2); g.translate(q, h, -u); } else { g.rotateX(Math.PI / 2); g.translate(u, h, -q); } K.g(m, g); } });
+    const prismH = (pts, holes, h0, h1, m, comp, label, extra) => { const sh = new T.Shape(); pts.forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1])); holes.forEach(hp => sh.holes.push(hp));
+      const g = new T.ExtrudeGeometry(sh, { depth: h1 - h0, bevelEnabled: false, curveSegments: 6 }); g.rotateX(-Math.PI / 2); g.translate(0, h0, 0); return reg(new T.Mesh(g, m), comp, label, f, extra); };
+    const rrect = (x0, x1, y0, y1, r) => { const p = new T.Path(); p.moveTo(x0 + r, y0); p.lineTo(x1 - r, y0); p.quadraticCurveTo(x1, y0, x1, y0 + r); p.lineTo(x1, y1 - r); p.quadraticCurveTo(x1, y1, x1 - r, y1); p.lineTo(x0 + r, y1); p.quadraticCurveTo(x0, y1, x0, y1 - r); p.lineTo(x0, y0 + r); p.quadraticCurveTo(x0, y0, x0 + r, y0); return p; };
+    // materials: painted cabinet (swappable slot), shadowed toe kick, hardware, appliance white / dark glass / greys, stainless
+    const cabM = mat('cab', '#b3ab9c', { shell: true, slot: 'cab' }), toeM = mat('cab', '#5f5b54', { shell: true }), shadeM = mat('cab', '#7a7469', { shell: true }), knobM = mat('cab', '#c4c5c3', { shell: true, r: 0.3, mt: 0.65 });
+    const glassM = mat('appl', '#131517', { shell: true, r: 0.12, mt: 0.2 }), darkM = mat('appl', '#3b3e41', { shell: true, r: 0.5 }), hndM = mat('appl', '#e3e4e1', { shell: true, r: 0.35 }), greyM = mat('appl', '#c3c6c6', { shell: true, r: 0.45 }), burnM = mat('appl', '#2b2d30', { shell: true, r: 0.3 });
+    const basinM = mat('ksink', '#70757a', { shell: true, r: 0.34, mt: 0.55 }), drainM = mat('ksink', '#3f4347', { shell: true, r: 0.4, mt: 0.5 }), faucM = mat('ksink', '#c2c5c5', { shell: true, r: 0.3, mt: 0.3 });
+    const cabX = m => m === cabM ? cs : null;
+    // shaker door: recessed flat panel inside 2 in. stiles and rails; kn = [u, h] of the knob
+    const DW = 0.17, DD = 0.065;
+    const RV = 0.025;   // shadow reveal drawn round every front and inside every door frame, so the fronts read at any cabinet colour
+    const door = (F, a, b, h0, h1, kn) => { F.p(shadeM, a - RV, b + RV, h0 - RV, h1 + RV, 0, 0.02); F.p(cabM, a + DW + RV, b - DW - RV, h0 + DW + RV, h1 - DW - RV, 0.02, 0.04); F.p(cabM, a, a + DW, h0, h1, 0, DD); F.p(cabM, b - DW, b, h0, h1, 0, DD); F.p(cabM, a + DW, b - DW, h0, h0 + DW, 0, DD); F.p(cabM, a + DW, b - DW, h1 - DW, h1, 0, DD);
+      if (kn) { F.k(knobM, kn[0], kn[1], 0.022, DD, 0.05, 8); F.k(knobM, kn[0], kn[1], 0.055, DD + 0.05, 0.035, 12); } };
+    const drawer = (F, a, b, h0, h1) => { F.p(shadeM, a - RV, b + RV, h0 - RV, h1 + RV, 0, 0.02); F.p(cabM, a, b, h0, h1, 0, DD); F.p(cabM, a + 0.07, b - 0.07, h0 + 0.07, h1 - 0.07, DD, DD + 0.02); const u = (a + b) / 2, h = (h0 + h1) / 2; F.k(knobM, u, h, 0.022, DD + 0.02, 0.05, 8); F.k(knobM, u, h, 0.055, DD + 0.07, 0.035, 12); };
+    const TOE = 0.33, DR0 = 2.33, DR1 = 2.87, D0 = 0.45, D1 = 2.22;   // toe kick height, drawer-front band, door band
+    const unit = (F, a, b, side) => { drawer(F, a, b, DR0, DR1); door(F, a, b, D0, D1, [side > 0 ? b - 0.09 : a + 0.09, D1 - 0.12]); };
+
     // south wall, east to west: pantry, refrigerator, counter, range, counter to the corner
-    box(20.1, 22.5, 13.4, 16.3, 0, 8, hw, 'ipaint', 'Pantry closet', f, ws); box(22.5, 22.6, 13.7, 16.1, 0, 6.7, mDoor, 'idoor', 'Pantry door', f);
-    box(20.1, 22.9, 16.45, 19.4, 0, 5.8, ap, 'appl', 'Side-by-side refrigerator', f);
-    box(20.1, 22.2, 19.45, 21.3, 0, 3, cab, 'cab', 'Base cabinets, south wall', f, cs); box(20.1, 22.2, 23.8, 26.4, 0, 3, cab, 'cab', 'Base cabinets, south wall', f, cs);
+    box(20.1, 22.5, 13.4, 16.3, 0, 8, hw, 'ipaint', 'Pantry closet', f, ws);
+    (function pantryDoor() { // two-panel moulded door (arched top panel) in a cased opening, lever handle on the refrigerator side
+      const K = kit(), F = front(K, 'X', 22.5, 1), a = 13.7, b = 16.1, lev = mat('trim', '#8f8b80', { shell: true, r: 0.35, mt: 0.6 });
+      const ext = (sh, d0, d1) => { const g = new T.ExtrudeGeometry(sh, { depth: d1 - d0, bevelEnabled: false, curveSegments: 10 }); g.rotateY(Math.PI / 2); g.translate(22.5 + d0, 0, 0); K.g(mDoor, g); };
+      const rect = (C, y0, y1, h0, h1) => { const p = new C(); p.moveTo(y0, h0); p.lineTo(y1, h0); p.lineTo(y1, h1); p.lineTo(y0, h1); p.lineTo(y0, h0); return p; };
+      const arch = (C, y0, y1, h0, h1, rise) => { const p = new C(); p.moveTo(y0, h0); p.lineTo(y1, h0); p.lineTo(y1, h1); p.quadraticCurveTo((y0 + y1) / 2, h1 + 2 * rise, y0, h1); p.lineTo(y0, h0); return p; };
+      const st = 0.4, lo = [0.85, 2.75], up = [3.3, 5.7], rise = 0.5, gv = 0.09;
+      F.p(mDoor, a + 0.02, b - 0.02, 0.04, 6.68, 0, 0.025);                                   // slab seen in the panel grooves
+      const fr = rect(T.Shape, a + 0.02, b - 0.02, 0.04, 6.68); fr.holes.push(rect(T.Path, a + st, b - st, lo[0], lo[1]), arch(T.Path, a + st, b - st, up[0], up[1], rise)); ext(fr, 0, 0.07);
+      ext(rect(T.Shape, a + st + gv, b - st - gv, lo[0] + gv, lo[1] - gv), 0, 0.06); ext(arch(T.Shape, a + st + gv, b - st - gv, up[0] + gv, up[1] - gv * 0.6, rise - 0.06), 0, 0.06);
+      F.p(mDoor, a - 0.26, a, 0, 6.72, 0, 0.1); F.p(mDoor, b, b + 0.2, 0, 6.72, 0, 0.1); F.p(mDoor, a - 0.26, b + 0.2, 6.72, 7, 0, 0.1);   // casing
+      F.p(toeM, a, a + 0.02, 0, 6.72, 0, 0.02); F.p(toeM, b - 0.02, b, 0, 6.72, 0, 0.02); F.p(toeM, a, b, 6.68, 6.72, 0, 0.02); F.p(toeM, a, b, 0, 0.04, 0, 0.02);   // shadow gap round the leaf
+      const hy = b - 0.24, hh = 3.0; F.k(lev, hy, hh, 0.11, 0.07, 0.035, 16); F.k(lev, hy, hh, 0.04, 0.105, 0.13, 10); F.p(lev, hy - 0.42, hy + 0.045, hh - 0.035, hh + 0.035, 0.2, 0.25);
+      [0.6, 3.4, 6.1].forEach(h => F.p(lev, a - 0.03, a + 0.03, h - 0.14, h + 0.14, 0.07, 0.1));   // hinge knuckles
+      K.done('idoor', 'Pantry door');
+    })();
+    (function fridge() { // white side-by-side: freezer door with dispenser on the left, handles at the seam, grille below
+      box(20.1, 22.5, 16.45, 19.4, 0, 5.8, ap, 'appl', 'Side-by-side refrigerator', f);
+      const K = kit(), F = front(K, 'X', 22.5, 1), y0 = 16.45, ym = 17.78, y1 = 19.4;
+      F.p(glassM, y0 + 0.02, y1 - 0.02, 0.02, 5.78, 0, 0.03);                                // dark behind the door gaps
+      F.p(ap, y0 + 0.01, ym - 0.02, 0.38, 5.79, 0, 0.4); F.p(ap, ym + 0.02, y1 - 0.01, 0.38, 5.79, 0, 0.4);
+      F.p(greyM, y0 + 0.03, y1 - 0.03, 0.04, 0.34, 0, 0.3); for (let i = 0; i < 5; i++) F.p(darkM, y0 + 0.12, y1 - 0.12, 0.08 + i * 0.05, 0.1 + i * 0.05, 0.3, 0.32);
+      [[ym - 0.2, ym - 0.08], [ym + 0.08, ym + 0.2]].forEach(q => { F.p(hndM, q[0], q[1], 2.0, 5.1, 0.5, 0.58); F.p(hndM, q[0] + 0.01, q[1] - 0.01, 2.0, 2.16, 0.4, 0.5); F.p(hndM, q[0] + 0.01, q[1] - 0.01, 4.94, 5.1, 0.4, 0.5); });
+      const da = y0 + 0.3, db = ym - 0.34;                                                    // ice and water dispenser
+      F.p(greyM, da - 0.04, db + 0.04, 3.16, 4.5, 0.4, 0.42); F.p(glassM, da, db, 3.2, 4.08, 0.42, 0.44); F.p(darkM, da, db, 4.12, 4.46, 0.42, 0.45);
+      F.p(greyM, da + 0.06, da + 0.26, 3.5, 3.95, 0.44, 0.47); F.p(greyM, db - 0.26, db - 0.06, 3.5, 3.95, 0.44, 0.47); F.p(greyM, da - 0.02, db + 0.02, 3.16, 3.24, 0.42, 0.5);
+      [0, 1, 2].forEach(i => F.p(greyM, da + 0.07 + i * 0.19, da + 0.2 + i * 0.19, 4.24, 4.34, 0.45, 0.47));
+      K.done('appl', 'Side-by-side refrigerator');
+    })();
+    // base cabinets: plain painted carcass above a recessed toe kick, fronts built from geometry
+    const baseBox = (X1, Y0, Y1, lab) => { box(20.1, X1, Y0, Y1, TOE, 3, cabM, 'cab', lab, f, cs); box(20.1, X1 - 0.25, Y0 + 0.02, Y1 - 0.02, 0, TOE, toeM, 'cab', lab, f, { noedge: 1 }); };
+    baseBox(22.2, 19.45, 21.3, 'Base cabinets, south wall'); baseBox(22.2, 23.8, 26.5, 'Base cabinets, south wall');
+    (function southFronts() { const K = kit(), F = front(K, 'X', 22.2, 1);
+      unit(F, 19.55, 21.2, 1); unit(F, 23.9, 25.4, -1); door(F, 25.52, 26.36, D0, DR1, [25.61, DR1 - 0.12]);
+      K.done('cab', 'Base cabinets, south wall', cabX); })();
     box(20.1, 22.35, 19.45, 21.3, 3, 3.12, ctr, 'counter', 'Kitchen countertop', f, ts);
-    box(20.1, 22.3, 21.3, 23.8, 0, 3.06, ap, 'appl', 'Electric range', f); box(20.1, 20.5, 21.3, 23.8, 3.06, 3.5, ap, 'appl', 'Range back panel', f);
-    box(20.1, 21.5, 21.3, 23.8, 4.6, 5.9, ap, 'appl', 'Over-range microwave', f);
-    box(20.1, 21.2, 19.45, 21.3, 4.6, 7.6, cab, 'cab', 'Upper cabinets', f, cs); box(20.1, 21.2, 23.8, 28.6, 4.6, 7.6, cab, 'cab', 'Upper cabinets', f, cs); box(20.1, 21.2, 21.3, 23.8, 5.9, 7.6, cab, 'cab', 'Upper cabinets', f, cs);
+    (function range() { // white freestanding smooth-top range: glass cooktop, back control panel, oven door with window, storage drawer
+      box(20.1, 22.3, 21.3, 23.8, 0, 3, ap, 'appl', 'Electric range', f); box(20.1, 20.5, 21.3, 23.8, 3, 3.78, ap, 'appl', 'Range back panel', f);
+      const K = kit(), F = front(K, 'X', 22.3, 1), B = front(K, 'X', 20.5, 1), a = 21.3, b = 23.8;
+      K.b(glassM, 20.52, 22.27, a + 0.04, b - 0.04, 3, 3.06); K.b(ap, 22.27, 22.38, a, b, 2.74, 3.07); K.b(ap, 20.5, 22.27, a, a + 0.04, 3, 3.07); K.b(ap, 20.5, 22.27, b - 0.04, b, 3, 3.07);
+      [[21.85, 21.92, 0.38], [21.85, 23.2, 0.29], [20.98, 21.92, 0.29], [20.98, 23.2, 0.38]].forEach(q => { K.v(burnM, q[0], q[1], 3.06, 3.082, q[2], 28); K.v(glassM, q[0], q[1], 3.082, 3.104, q[2] - 0.05, 28); });
+      B.p(glassM, a + 0.1, b - 0.1, 3.2, 3.68, 0, 0.025); B.p(darkM, 22.2, 22.9, 3.38, 3.56, 0.025, 0.045);
+      [a + 0.3, a + 0.62, b - 0.62, b - 0.3].forEach(u => { B.k(greyM, u, 3.44, 0.085, 0.025, 0.07, 14); B.p(darkM, u - 0.012, u + 0.012, 3.44, 3.52, 0.095, 0.115); });
+      F.p(glassM, a + 0.02, b - 0.02, 0.02, 2.74, 0, 0.02);                                  // dark in the gaps
+      F.p(ap, a + 0.01, b - 0.01, 0.92, 2.7, 0, 0.08); F.p(glassM, a + 0.42, b - 0.42, 1.38, 2.22, 0.08, 0.1);
+      F.p(greyM, a + 0.2, b - 0.2, 2.44, 2.53, 0.19, 0.26); F.p(greyM, a + 0.24, a + 0.34, 2.45, 2.52, 0.08, 0.19); F.p(greyM, b - 0.34, b - 0.24, 2.45, 2.52, 0.08, 0.19);
+      F.p(ap, a + 0.01, b - 0.01, 0.16, 0.86, 0, 0.08); F.p(ap, a + 0.3, b - 0.3, 0.68, 0.76, 0.08, 0.12);
+      K.done('appl', 'Electric range');
+    })();
+    (function microwave() { // over-the-range microwave: vent grille, dark glass door, handle, control panel on the right
+      box(20.1, 21.45, 21.3, 23.8, 4.6, 5.9, ap, 'appl', 'Over-range microwave', f);
+      const K = kit(), F = front(K, 'X', 21.45, 1), a = 21.3, b = 23.8, cp = 23.12;
+      F.p(glassM, a + 0.02, b - 0.02, 4.62, 5.88, 0, 0.02);
+      F.p(ap, a, b, 5.68, 5.9, 0, 0.07); [0, 1, 2].forEach(i => F.p(darkM, a + 0.12, b - 0.12, 5.725 + i * 0.05, 5.75 + i * 0.05, 0.07, 0.09));
+      F.p(ap, a + 0.01, cp - 0.02, 4.61, 5.65, 0, 0.07); F.p(glassM, a + 0.16, cp - 0.2, 4.76, 5.5, 0.07, 0.09);
+      F.p(greyM, cp - 0.14, cp - 0.07, 4.74, 5.52, 0.14, 0.2); F.p(greyM, cp - 0.13, cp - 0.08, 4.74, 4.84, 0.07, 0.14); F.p(greyM, cp - 0.13, cp - 0.08, 5.42, 5.52, 0.07, 0.14);
+      F.p(ap, cp + 0.01, b - 0.01, 4.61, 5.65, 0, 0.07); F.p(glassM, cp + 0.07, b - 0.07, 5.38, 5.56, 0.07, 0.09);
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) F.p(greyM, cp + 0.08 + c * 0.175, cp + 0.21 + c * 0.175, 4.72 + r * 0.155, 4.83 + r * 0.155, 0.07, 0.09);
+      K.done('appl', 'Over-range microwave');
+    })();
+    (function uppers() { // wall cabinets: tall doors either side, two short doors with a centre seam over the microwave
+      box(20.1, 21.2, 19.45, 21.3, 4.6, 7.6, cabM, 'cab', 'Upper cabinets', f, cs); box(20.1, 21.2, 23.8, 28.6, 4.6, 7.6, cabM, 'cab', 'Upper cabinets', f, cs); box(20.1, 21.2, 21.3, 23.8, 5.9, 7.6, cabM, 'cab', 'Upper cabinets over the microwave', f, cs);
+      const K = kit(), F = front(K, 'X', 21.2, 1), lo = 4.68, hi = 7.52, kh = lo + 0.14;
+      door(F, 19.53, 20.33, lo, hi, [20.24, kh]); door(F, 20.42, 21.22, lo, hi, [20.51, kh]);
+      door(F, 21.38, 22.5, 5.98, hi, [22.41, 6.1]); door(F, 22.6, 23.72, 5.98, hi, [22.69, 6.1]); F.p(toeM, 22.53, 22.57, 5.93, 7.57, 0, 0.02);
+      door(F, 23.88, 25.38, lo, hi, [25.29, kh]); door(F, 25.47, 26.97, lo, hi, [25.56, kh]); door(F, 27.06, 28.52, lo, hi, [28.43, kh]);
+      K.done('cab', 'Upper cabinets', cabX);
+    })();
     box(20.1, 20.16, 19.45, 28.9, 3.12, 4.6, spl, 'splash', 'Subway tile backsplash', f);
     // U-shaped run: south-west corner, sink side facing the family room, 45 degree corner, return along the gallery
     const lowC = [[20.1, 23.8], [22.35, 23.8], [22.35, 26.4], [28.6, 26.4], [30, 25], [30, 22.2], [32, 22.2], [32, 25.6], [29.1, 28.5], [20.1, 28.5]];
     const lowB = [[20.1, 26.5], [28.65, 26.5], [30.1, 25.05], [30.1, 22.3], [32, 22.3], [32, 25.6], [29.1, 28.5], [20.1, 28.5]];
-    prism(lowB, 0, 3, cab, 'cab', 'Base cabinets, sink run', f, cs); prism(lowC, 3, 3.12, ctr, 'counter', 'Kitchen countertop', f, ts);
+    const lowT = [[20.1, 26.75], [28.75, 26.75], [30.35, 25.15], [30.35, 22.33], [31.98, 22.33], [31.98, 25.6], [29.1, 28.48], [20.1, 28.48]];
+    const SK = { x0: 24.1, x1: 26.7, xm: 25.5, y0: 26.8, y1: 27.98 };   // double-bowl undermount sink, larger bowl on the south
+    prismH(lowB, [rrect(SK.x0 + 0.02, SK.x1 - 0.02, SK.y0 + 0.02, SK.y1 - 0.02, 0.02)], TOE, 3, cabM, 'cab', 'Base cabinets, sink run', cs); prism(lowT, 0, TOE, toeM, 'cab', 'Base cabinets, sink run', f);
+    prismH(lowC, [rrect(SK.x0 + 0.06, SK.xm - 0.05, SK.y0 + 0.06, SK.y1 - 0.06, 0.13), rrect(SK.xm + 0.05, SK.x1 - 0.06, SK.y0 + 0.06, SK.y1 - 0.06, 0.13)], 3, 3.12, ctr, 'counter', 'Kitchen countertop', ts);
+    (function sinkRunFronts() { const K = kit(), W = front(K, 'Y', 26.5, -1), R = front(K, 'X', 30.1, -1);
+      door(W, 22.3, 23, D0, DR1, [22.91, DR1 - 0.12]);                                                      // corner filler door
+      drawer(W, 23.1, 23.95, DR0, DR1); drawer(W, 23.1, 23.95, 1.43, D1); drawer(W, 23.1, 23.95, D0, 1.32);   // drawer stack
+      drawer(W, 24.05, 25.33, DR0, DR1); drawer(W, 25.42, 26.7, DR0, DR1); door(W, 24.05, 25.33, D0, D1, [25.24, D1 - 0.12]); door(W, 25.42, 26.7, D0, D1, [25.51, D1 - 0.12]);   // sink base
+      unit(R, 22.42, 23.66, 1); unit(R, 23.76, 24.98, -1);                                                    // peninsula return
+      K.done('cab', 'Base cabinets, sink run', cabX); })();
     const half = [[20.3, 28.5], [29.1, 28.5], [32, 25.6], [32, 22], [32.5, 22], [32.5, 25.8], [29.3, 29], [20.3, 29]];
     prism(half, 0, 3.55, hw, 'ipaint', 'Half wall behind the counter', f, ws);
     const bar = [[21.6, 28.25], [29, 28.25], [31.75, 25.5], [31.75, 21.8], [33, 21.8], [33, 26], [29.5, 29.5], [21.6, 29.5]];
     prism(bar, 3.55, 3.68, ctr, 'counter', 'Raised breakfast bar', f, ts);
-    box(24.1, 26.7, 26.75, 28.1, 3.06, 3.15, mat('ksink', '#5d6266', { shell: true }), 'ksink', 'Double-bowl sink and disposal', f);
-    cyl(25.4, 28.25, 3.12, 4.3, 0.06, mat('ksink', '#9a9d9f', { shell: true }), 'ksink', 'Kitchen faucet', f);
-    box(26.8, 28.6, 26.42, 26.5, 0.3, 2.95, ap, 'appl', 'Dishwasher', f);
+    (function sink() { // recessed stainless bowls under the counter cut-outs, drains, divider
+      const K = kit(), t = 0.05, bot = 2.38;
+      K.b(basinM, SK.x0, SK.x1, SK.y0, SK.y1, bot - 0.05, bot);
+      K.b(basinM, SK.x0, SK.x1, SK.y0, SK.y0 + t, bot, 3); K.b(basinM, SK.x0, SK.x1, SK.y1 - t, SK.y1, bot, 3); K.b(basinM, SK.x0, SK.x0 + t, SK.y0 + t, SK.y1 - t, bot, 3); K.b(basinM, SK.x1 - t, SK.x1, SK.y0 + t, SK.y1 - t, bot, 3);
+      K.b(basinM, SK.xm - 0.04, SK.xm + 0.04, SK.y0 + t, SK.y1 - t, bot, 2.96);
+      [(SK.x0 + SK.xm) / 2, (SK.xm + SK.x1) / 2].forEach(X => { K.v(faucM, X, 27.5, bot, bot + 0.02, 0.15, 20); K.v(drainM, X, 27.5, bot + 0.02, bot + 0.04, 0.1, 20); });
+      K.done('ksink', 'Double-bowl sink and disposal');
+    })();
+    (function faucet() { // high-arc pull-down faucet with side lever, plus a soap dispenser
+      const K = kit(), X = 25.5, Y = 28.13, R = 0.3, top = 4.15;
+      K.v(faucM, X, Y, 3.12, 3.16, 0.11, 20); K.v(faucM, X, Y, 3.16, 3.5, 0.065, 16); K.v(faucM, X, Y, 3.5, top, 0.045, 14);
+      const arc = new T.TorusGeometry(R, 0.045, 10, 20, Math.PI); arc.rotateY(Math.PI / 2); arc.translate(X, top, -(Y - R)); K.g(faucM, arc);
+      K.v(faucM, X, Y - 2 * R, top - 0.2, top, 0.045, 14); K.v(faucM, X, Y - 2 * R, top - 0.52, top - 0.2, 0.06, 14); K.v(drainM, X, Y - 2 * R, top - 0.54, top - 0.52, 0.045, 14);
+      K.b(faucM, X + 0.06, X + 0.16, Y - 0.03, Y + 0.03, 3.3, 3.36); K.b(faucM, X + 0.13, X + 0.18, Y - 0.025, Y + 0.025, 3.3, 3.62);
+      const sx = 26.15; K.v(faucM, sx, Y, 3.12, 3.15, 0.07, 16); K.v(faucM, sx, Y, 3.15, 3.42, 0.04, 12); K.b(faucM, sx - 0.03, sx + 0.03, Y - 0.22, Y + 0.03, 3.42, 3.47);
+      K.done('ksink', 'Kitchen faucet');
+    })();
+    (function dishwasher() { // white door, control strip with pocket handle above it, kick plate
+      const K = kit(), F = front(K, 'Y', 26.5, -1), a = 26.8, b = 28.6;
+      F.p(glassM, a, b, TOE + 0.01, 2.97, 0, 0.02);
+      F.p(ap, a + 0.03, b - 0.03, TOE + 0.05, 2.4, 0, 0.085); F.p(ap, a + 0.03, b - 0.03, 2.46, 2.95, 0, 0.095); F.p(darkM, a + 0.05, b - 0.05, 2.4, 2.46, 0, 0.05);
+      F.p(darkM, b - 0.75, b - 0.15, 2.66, 2.76, 0.095, 0.115); [0, 1, 2, 3].forEach(i => F.p(greyM, a + 0.16 + i * 0.17, a + 0.27 + i * 0.17, 2.67, 2.75, 0.095, 0.115));
+      K.b(darkM, a + 0.03, b - 0.03, 26.6, 26.74, 0.02, TOE);
+      K.done('appl', 'Dishwasher');
+    })();
     const van = mat('vanity', '#bdb7ab', { shell: true, tex: 'panel' }), tubm = mat('tub', '#efe6d2', { shell: true }), wc = mat('toilet', '#f4f1e8', { shell: true });
     const V = (a, b, c, d, lab) => { box(a, b, c, d, 0, 2.75, van, 'vanity', lab, f); box(a - 0.05, b + 0.05, c - 0.05, d + 0.05, 2.75, 2.86, ctr, 'counter', lab + ' top', f, ts); };
     V(38.3, 42.4, 27.4, 29.1, 'Bath 3 vanity'); box(42.8, 44.2, 27.5, 29.1, 0, 1.4, wc, 'toilet', 'Bath 3 toilet', f); box(44.6, 47.2, 24.9, 29.1, 0, 1.7, tubm, 'tub', 'Bath 3 tub and shower', f);
@@ -558,27 +701,63 @@
     box(20.32, 20.38, 35.2, 36.5, 9.2, 10, mat('duct', '#ffffff', { shell: true }), 'duct', 'Wall grille high on the family room wall (seen in video)', f);
   })();
 
+  // ---------- glossy surfaces: polished quartz and glazed floor tile keep more of the sky reflection in walk mode ----------
+  // (envW replaces the 0.3 walk-mode multiplier in refreshMaterials/refreshLayers; the counter also gets a slightly warm white)
+  mats.forEach(e => { if (e.tex === 'quartz') { e.envW = 0.85; if (e.comp === 'counter' && e.base === '#f1f0ec') { e.base = '#f4f1e9'; e.m.color.set(e.base).convertSRGBToLinear(); } } else if (e.tex === 'tile' && e.comp === 'tile') e.envW = 0.55; });
+
   // ---------- fireplace and chimney ----------
   (function buildFire() {
     const fx = 37.5, fy = 39.4, rh = roofH(fx, fy), top = rh + 4.8, ceil = Math.min(12.3, rh - 1);
-    const steel = mat('firebox', '#2d2f31'), tilem = mat('firebox', '#ddd6c6', { shell: true, tex: 'tile' }), fr = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' });
-    box(36.5, 38.5, 37.4, 41.4, 0.35, 3.9, steel, 'firebox', 'Firebox: see-through factory-built unit', 'fire');
-    box(36.44, 36.5, 37.6, 41.2, 0.6, 2.9, mat('firebox', '#f2a03d', { op: 0.35 }), 'firebox', 'Glass doors, family room side', 'fire');
-    box(38.5, 38.56, 37.6, 41.2, 0.6, 2.9, mat('firebox', '#f2a03d', { op: 0.35 }), 'firebox', 'Glass doors, bedroom side', 'fire');
+    const steel = mat('firebox', '#2d2f31'), tilem = mat('firebox', '#ddd1be', { shell: true, tex: 'ftile' }), fr = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' });
+    // see-through opening: Y 37.6-41.2, h 0.6-2.95, from the family room face (X 35.9) to the bedroom face (X 38.8)
+    const Y0 = 37.6, Y1 = 41.2, H0 = 0.6, H1 = 2.95, FB = 'Firebox: see-through factory-built unit';
+    // the unit's steel shell (fire layer) is hollow so the opening stays see-through when that layer is on
+    box(36.5, 38.5, 37.4, 41.4, 0.35, 0.5, steel, 'firebox', FB, 'fire'); box(36.5, 38.5, 37.4, 41.4, 3.05, 3.9, steel, 'firebox', FB, 'fire');
+    box(36.5, 38.5, 37.4, 37.5, 0.5, 3.05, steel, 'firebox', FB, 'fire'); box(36.5, 38.5, 41.3, 41.4, 0.5, 3.05, steel, 'firebox', FB, 'fire');
+    // dark refractory lining of the tunnel, always visible
+    const brick = mat('firebox', '#5d5954', { r: 0.95 }), iron = mat('firebox', '#131415', { r: 0.6, mt: 0.5 }), NE = { noedge: 1 };
+    box(36.0, 38.7, Y0, Y1, 0.5, H0 + 0.02, brick, 'firebox', FB, 'shell', NE); box(36.0, 38.7, Y0, Y1, H1 - 0.02, 3.05, brick, 'firebox', FB, 'shell', NE);
+    box(36.0, 38.7, Y0 - 0.1, Y0 + 0.02, 0.5, 3.05, brick, 'firebox', FB, 'shell', NE); box(36.0, 38.7, Y1 - 0.02, Y1 + 0.1, 0.5, 3.05, brick, 'firebox', FB, 'shell', NE);
+    // log grate in the middle: two rails, six cross bars with upturned ends, four feet
+    const GR = 'Log grate', gx0 = 36.98, gx1 = 37.72;
+    [37.14, 37.56].forEach(x => { box(x - 0.025, x + 0.025, 38.3, 40.5, 0.80, 0.85, iron, 'firebox', GR, 'shell', NE); [38.4, 40.4].forEach(y => box(x - 0.025, x + 0.025, y - 0.025, y + 0.025, H0 + 0.02, 0.80, iron, 'firebox', GR, 'shell', NE)); });
+    for (let i = 0; i < 6; i++) { const y = 38.42 + i * 0.392; box(gx0, gx1, y - 0.02, y + 0.02, 0.85, 0.89, iron, 'firebox', GR, 'shell', NE);
+      box(gx0, gx0 + 0.04, y - 0.02, y + 0.02, 0.89, 1.22, iron, 'firebox', GR, 'shell', NE); box(gx1 - 0.04, gx1, y - 0.02, y + 0.02, 0.89, 1.22, iron, 'firebox', GR, 'shell', NE); }
+    // glass door set on each face: black frame, thin brass strips inside it top and bottom, smoked glass split in the middle, vent band and two brass pulls below
+    const frame = mat('firebox', '#17181a', { r: 0.42, mt: 0.6 }), brass = mat('firebox', '#b8913f', { r: 0.3, mt: 0.9 }), glass = mat('firebox', '#22262a', { op: 0.3, r: 0.05, mt: 0.2 });
+    [[35.9, -1, 'family room side'], [38.8, 1, 'bedroom side']].forEach(([xf, s, side]) => {
+      const L = 'Glass doors, ' + side, fb = (d0, d1, y0, y1, h0, h1, m, l) => box(xf + s * d0, xf + s * d1, y0, y1, h0, h1, m, 'firebox', l || L, 'shell', NE), ym = (Y0 + Y1) / 2;
+      fb(-0.05, 0.04, Y0, Y0 + 0.09, H0, H1, frame); fb(-0.05, 0.04, Y1 - 0.09, Y1, H0, H1, frame);                       // stiles
+      fb(-0.05, 0.04, Y0 + 0.09, Y1 - 0.09, H1 - 0.09, H1, frame); fb(-0.05, 0.04, Y0 + 0.09, Y1 - 0.09, H0, H0 + 0.24, frame);   // top rail, vent band
+      fb(-0.05, 0.05, Y0 + 0.09, Y1 - 0.09, H1 - 0.13, H1 - 0.09, brass, 'Brass trim, ' + side); fb(-0.05, 0.05, Y0 + 0.09, Y1 - 0.09, H0 + 0.24, H0 + 0.28, brass, 'Brass trim, ' + side);
+      fb(-0.02, 0.035, ym - 0.018, ym + 0.018, H0 + 0.28, H1 - 0.13, frame);                                              // meeting stiles of the two doors
+      fb(0.0, 0.02, Y0 + 0.09, Y1 - 0.09, H0 + 0.28, H1 - 0.13, glass);
+      [-0.16, 0.16].forEach(o => fb(0.04, 0.075, ym + o - 0.07, ym + o + 0.07, H0 + 0.13, H0 + 0.17, brass, 'Door pulls, ' + side));
+    });
+    // tile: 12 in. tiles in the house, three across the opening and two up each side; the model's opening is larger, so the module is 1.2 ft and the grid is anchored to the opening
+    const KV = 1.2 / ((H1 - H0) / 2);
+    function tb(X0, X1, y0, y1, h0, h1, label, x0, kx) { const me = box(X0, X1, y0, y1, h0, h1, tilem, 'firebox', label, 'shell'), g = me.geometry, P = g.attributes.position, N = g.attributes.normal, uv = g.attributes.uv;
+      for (let i = 0; i < P.count; i++) { const X = P.getX(i) + me.position.x, hh = P.getY(i) + me.position.y, Y = -(P.getZ(i) + me.position.z);
+        if (Math.abs(N.getY(i)) > 0.5) uv.setXY(i, (X - (x0 || 0)) * (kx || 1), Y - Y0); else if (Math.abs(N.getX(i)) > 0.5) uv.setXY(i, Y - Y0, (hh - H0) * KV); else uv.setXY(i, X - (x0 || 0), (hh - H0) * KV); }
+      uv.needsUpdate = true; return me; }
     // family room side: a painted box about 4 ft 4 in. tall with a tiled face, a deep mantel on top, and a shallower chase above it
-    const wht = mat('trim', '#f8f8f4', { shell: true });
-    box(35.9, 36.45, 36.7, 37.55, 0, 4.3, tilem, 'firebox', 'Tile surround', 'shell'); box(35.9, 36.45, 41.25, 42.1, 0, 4.3, tilem, 'firebox', 'Tile surround', 'shell');
-    box(35.9, 36.45, 37.55, 41.25, 0, 0.6, tilem, 'firebox', 'Tile surround', 'shell'); box(35.9, 36.45, 37.55, 41.25, 2.95, 4.3, tilem, 'firebox', 'Tile surround', 'shell');
+    const wht = mat('trim', '#f8f8f4', { shell: true }), TS = 'Tile surround', MF = 'Mantel, family room side', MB = 'Mantel, bedroom side';
+    tb(35.9, 36.45, 36.7, Y0, 0, 4.3, TS, 35.9); tb(35.9, 36.45, Y1, 42.1, 0, 4.3, TS, 35.9); tb(35.9, 36.45, Y0, Y1, 0, H0, TS, 35.9); tb(35.9, 36.45, Y0, Y1, H1, 4.3, TS, 35.9);
     box(35.92, 37.3, 36.64, 36.76, 0, 4.3, wht, 'trim', 'Side of the fireplace box', 'shell'); box(35.92, 37.3, 42.04, 42.16, 0, 4.3, wht, 'trim', 'Side of the fireplace box', 'shell');
-    box(35.7, 37.3, 36.5, 42.3, 4.05, 4.3, wht, 'trim', 'Mantel, family room side', 'shell'); box(35.45, 37.3, 36.3, 42.5, 4.3, 4.72, wht, 'trim', 'Mantel, family room side', 'shell');
+    // mantel: three-step crown under a flat shelf
+    box(35.82, 37.3, 36.58, 42.22, 3.90, 4.03, wht, 'trim', MF, 'shell'); box(35.70, 37.3, 36.47, 42.33, 4.03, 4.17, wht, 'trim', MF, 'shell'); box(35.57, 37.3, 36.38, 42.42, 4.17, 4.30, wht, 'trim', MF, 'shell');
+    box(35.45, 37.3, 36.3, 42.5, 4.3, 4.72, wht, 'trim', MF, 'shell');
     box(36.85, 37.3, 36.7, 42.1, 4.72, ceil, fr, 'framing', 'Chimney chase above the mantel, family room side', 'shell');
     // built-in shelves between the fireplace and the sliders: two open shelves, front corner clipped toward the fireplace
     const shp = [[35.5, 46.1], [37.3, 46.1], [37.3, 42.14], [36, 42.14], [35.5, 42.7]];
     prism(shp, 2.85, 2.98, wht, 'trim', 'Built-in shelves beside the fireplace', 'fix'); prism(shp, 1.1, 1.2, wht, 'trim', 'Built-in shelves beside the fireplace', 'fix');
     box(35.5, 37.3, 46.0, 46.1, 0, 2.85, wht, 'trim', 'Built-in shelves beside the fireplace', 'fix'); box(36, 37.3, 42.14, 42.24, 0, 2.85, wht, 'trim', 'Built-in shelves beside the fireplace', 'fix'); box(35.7, 37.2, 44.05, 44.15, 0, 1.1, wht, 'trim', 'Built-in shelves beside the fireplace', 'fix');
-    box(38.5, 38.95, 36.75, 42.05, 3.85, 4.1, wht, 'trim', 'Mantel, bedroom side', 'shell'); box(38.5, 39.3, 36.55, 42.25, 4.1, 4.5, wht, 'trim', 'Mantel, bedroom side', 'shell');
-    box(38.3, 40.1, 36.7, 42.1, 0.04, 0.09, tilem, 'firebox', 'Tile hearth, bedroom side', 'shell');
-    box(38.52, 38.8, 36.9, 37.5, 0, 4.1, tilem, 'firebox', 'Tile surround, bedroom side', 'shell'); box(38.52, 38.8, 41.3, 41.9, 0, 4.1, tilem, 'firebox', 'Tile surround, bedroom side', 'shell'); box(38.52, 38.8, 37.5, 41.3, 3.1, 4.1, tilem, 'firebox', 'Tile surround, bedroom side', 'shell'); box(38.52, 38.8, 37.5, 41.3, 0, 0.6, tilem, 'firebox', 'Tile surround, bedroom side', 'shell');
+    // bedroom side: tile face and floor hearth, smaller mantel with the same stepped crown
+    box(38.5, 38.88, 36.83, 41.97, 3.85, 3.96, wht, 'trim', MB, 'shell'); box(38.5, 38.98, 36.74, 42.06, 3.96, 4.08, wht, 'trim', MB, 'shell'); box(38.5, 39.12, 36.64, 42.16, 4.08, 4.20, wht, 'trim', MB, 'shell');
+    box(38.5, 39.3, 36.55, 42.25, 4.20, 4.5, wht, 'trim', MB, 'shell');
+    tb(38.3, 40.1, 36.7, 42.1, 0.04, 0.09, 'Tile hearth, bedroom side', 38.8, 1.2 / 1.3);
+    const TB = 'Tile surround, bedroom side';
+    tb(38.52, 38.8, 36.9, Y0, 0, 4.1, TB, 38.8); tb(38.52, 38.8, Y1, 41.9, 0, 4.1, TB, 38.8); tb(38.52, 38.8, Y0, Y1, H1, 4.1, TB, 38.8); tb(38.52, 38.8, Y0, Y1, 0, H0, TB, 38.8);
     cyl(fx, fy, 3.9, top + 0.5, 0.54, mat('flue', '#d0d3d6'), 'flue', 'Flue: about 13 in. outside diameter, straight up (estimated)', 'fire');
     box(fx - 0.85, fx + 0.85, fy - 0.85, fy + 0.85, ceil, ceil + 0.06, mat('flue', '#c9722b'), 'flue', 'Firestop spacer at the ceiling (required; presence unconfirmed)', 'fire');
     cyl(fx, fy, ceil + 0.06, ceil + 2.06, 0.72, mat('flue', '#e39a4f', { op: 0.5 }), 'flue', 'Attic insulation shield, 24 in. (required; presence unconfirmed)', 'fire');
@@ -763,7 +942,7 @@
       if (c && c.prev && st.asOf < c.prev.until) col = c.prev.color;
       const sw = e.slot && fut ? swapFor(e.slot) : null; if (sw) col = sw.color;
       if (st.heat && c) col = STAT[info(e.comp).status][1];
-      e.m.color.set(col).convertSRGBToLinear(); e.m.envMapIntensity = e.env * (st.view === 'walk' ? 0.3 : 1); const tx = st.heat ? null : (sw && sw.tex) || e.tex; if ((e.m.map || null) !== (tx ? TEX[tx] : null)) applyTex(e.m, tx);
+      e.m.color.set(col).convertSRGBToLinear(); e.m.envMapIntensity = e.env * (st.view === 'walk' ? (e.envW || 0.3) : 1); const tx = st.heat ? null : (sw && sw.tex) || e.tex; if ((e.m.map || null) !== (tx ? TEX[tx] : null)) applyTex(e.m, tx);
       const g = ghost && e.shell, op = g ? Math.min(e.op, 0.09) : e.op;
       e.m.transparent = op < 1; e.m.opacity = op; e.m.depthWrite = op >= 1;
       e.m.clippingPlanes = cut && e.shell ? [CUT] : null; e.m.needsUpdate = true;
@@ -778,7 +957,7 @@
     G.ceil.visible = walk; edgeLines.forEach(l => { l.visible = !walk; });
     cam.near = walk ? 0.3 : 1.5; cam.updateProjectionMatrix();
     walkAmb.intensity = walk ? 0.1 : 0; walkL.visible = walk; hemi.intensity = walk ? 0.24 : 0.5; renderer.toneMappingExposure = walk ? 0.7 : 0.78; if (dome) dome.visible = st.view !== 'plan'; if (walk) aimLights();
-    mats.forEach(e => { e.m.envMapIntensity = e.env * (walk ? 0.3 : 1); });
+    mats.forEach(e => { e.m.envMapIntensity = e.env * (walk ? (e.envW || 0.3) : 1); });
     Object.keys(st.sys).forEach(k => { G[k].visible = st.sys[k]; });
     renderer.shadowMap.needsUpdate = true; touch(); emit('change');
   }
@@ -944,7 +1123,7 @@
 
   // ---------- HTML overlays: room labels and pins ----------
   const labEl = $('labels'), pinEl = $('pins'); let pins = [], pinCb = null;
-  roomLabels.forEach(r => { const b = document.createElement('button'); b.className = 'rl'; b.type = 'button'; b.innerHTML = '<b></b><i></i>'; b.firstChild.textContent = r.name; b.lastChild.textContent = (r.w * SX).toFixed(0) + ' × ' + (r.d * SY).toFixed(0) + ' ft'; b.addEventListener('click', () => focusRoom(r.id)); labEl.appendChild(b); r.el = b; r.p = W(r.X, 0.6, r.Y); });
+  roomLabels.forEach(r => { const b = document.createElement('button'); b.className = 'rl'; b.type = 'button'; b.innerHTML = '<b></b><i></i>'; b.firstChild.textContent = r.name; b.lastChild.textContent = (r.w * SX).toFixed(0) + ' × ' + (r.d * SY).toFixed(0) + ' ft'; b.addEventListener('click', () => focusRoom(r.id)); labEl.appendChild(b); r.el = b; r.p = W(r.X, r.Y, 0.6); });
   function focusRoom(id) { const m = picks.find(p => p.userData.room === id && p.userData.slot !== undefined && p.userData.g === 'shell'); if (!m) return; if (st.walls === 'solid' && st.view !== 'walk') setWalls('open'); select(m); fit([m], { r: Math.max(30, Math.sqrt(m.userData.area || 100) * 3.2) }); emit('change'); }
   function setPins(list, cb) {
     pins = list; pinCb = cb; pinEl.innerHTML = '';
@@ -966,6 +1145,7 @@
     roomLabels.forEach(r => project(r.p, r.el, showL && !(far && r.area < 90) && !(cur.r > 62 && r.area < 48)));
     labEl.classList.toggle('dim', st.walls === 'ghost');
     pins.forEach(p => project(p.p, p.el, st.view !== 'walk' || true));
+    if (typeof chipDoor !== 'undefined' && chipDoor && chipDoor.p) { v3.copy(chipDoor.p).project(cam); if (v3.z > 1) doorChip.style.display = 'none'; else { const cx = Math.max(-0.8, Math.min(0.8, v3.x)), cy = Math.max(-0.7, Math.min(0.75, v3.y)); doorChip.style.display = ''; doorChip.style.transform = 'translate(-50%,-50%) translate(' + ((cx + 1) / 2 * vw).toFixed(1) + 'px,' + ((1 - cy) / 2 * vh).toFixed(1) + 'px)'; } }
   }
 
   // ---------- minimap (walk mode) ----------
@@ -1003,6 +1183,26 @@
     const inv = new T.Matrix4().copy(c.matrixWorld).invert();
     [-10, 68].forEach(X => [-34, 80].forEach(Y => [-5, 18].forEach(hh => b.expandByPoint(v.set(X, hh, -Y).applyMatrix4(inv)))));
     c.left = b.min.x; c.right = b.max.x; c.bottom = b.min.y; c.top = b.max.y; c.near = Math.max(1, -b.max.z - 4); c.far = -b.min.z + 4; c.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; })();
-  window.TW = { routes: ROUTES, st, H, Q, NOW, STAT, info, swapFor, on, setView, setWalls, setSys, solo, VIEWS, moveTo, fit, select, selectComp, focusRoom, meshesOf, anchorOf, setPins, setAsOf, setSwaps, setHeat, walkCmd, walkTo, walkPose, roomAt, W, touch, ym, ymStr, ymNice, sceneBg,
+  // ---------- closet and pantry doors that can be opened ----------
+  // "Open" hides the door panels and leaves an invisible stand-in in the opening, so the spot can still be clicked to close it again.
+  const doors = {};
+  picks.forEach(o => { const u = o.userData; if (u.c !== 'idoor' || u.noedge || !/closet door|pantry door|toilet room door/i.test(u.l || '') || /^Closet door \(/.test(u.l)) return; (doors[u.l] = doors[u.l] || { id: u.l, meshes: [], open: false }).meshes.push(o); u.door = u.l; });
+  const doorChip = document.createElement('button'); doorChip.type = 'button';
+  doorChip.style.cssText = 'position:absolute;left:0;top:0;z-index:6;display:none;font:600 13px/1 system-ui,sans-serif;padding:8px 12px;border-radius:16px;border:1px solid rgba(0,0,0,.25);background:#fff;color:#14242c;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;white-space:nowrap';
+  wrap.appendChild(doorChip); let chipDoor = null;
+  function doorBox(d) { return boxOf(d.meshes); }
+  function setDoor(id, open) { const d = doors[id]; if (!d || d.open === !!open) return; d.open = !!open;
+    d.meshes.forEach(m => { m.visible = !d.open; });
+    if (d.open && !d.proxy) { const b = doorBox(d), sz = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3());
+      d.proxy = new T.Mesh(new T.BoxGeometry(Math.max(sz.x, 0.1), sz.y, Math.max(sz.z, 0.1)), new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); d.proxy.position.copy(c);
+      d.proxy.userData = { c: 'idoor', l: id, g: 'shell', door: id }; d.proxy.material.userData.lin = 1; G.shell.add(d.proxy); }
+    if (d.proxy) { d.proxy.visible = d.open; const i = picks.indexOf(d.proxy); if (d.open && i < 0) picks.push(d.proxy); if (!d.open && i > -1) picks.splice(i, 1); }
+    renderer.shadowMap.needsUpdate = true; if (st.sel && st.sel.label === id) select(d.open ? d.proxy : d.meshes[0]); touch(); emit('door', { id, open: d.open }); }
+  function toggleDoor(id) { const d = doors[id]; if (d) setDoor(id, !d.open); }
+  function doorChipUpdate() { const u = st.sel && st.sel.meshes && st.sel.meshes[0] && st.sel.meshes[0].userData, d = u && u.door && doors[u.door]; chipDoor = d || null;
+    if (!d) { doorChip.style.display = 'none'; return; } doorChip.textContent = d.open ? 'Close door' : 'Open door'; const b = doorBox(d), c = b.getCenter(new T.Vector3()); d.p = new T.Vector3(c.x, c.y + 0.6, c.z); touch(); }
+  doorChip.addEventListener('click', e => { e.stopPropagation(); if (chipDoor) toggleDoor(chipDoor.id); });
+  on('select', doorChipUpdate);
+  window.TW = { routes: ROUTES, doors, setDoor, toggleDoor, st, H, Q, NOW, STAT, info, swapFor, on, setView, setWalls, setSys, solo, VIEWS, moveTo, fit, select, selectComp, focusRoom, meshesOf, anchorOf, setPins, setAsOf, setSwaps, setHeat, walkCmd, walkTo, walkPose, roomAt, W, touch, ym, ymStr, ymNice, sceneBg,
     focusPoint: (at, r) => { if (st.view === 'walk') setView('3d'); moveTo({ t: W(at[0], at[2], at[1]), r: r || 30, ph: 1.0 }); } };
 })();
