@@ -272,9 +272,9 @@ window.HOUSE = (function () {
   ];
 
   const openItems = [
-    ['Expired permits','Three county permits expired without a final inspection: the 2009 A/C change-out (H09003425), the 1996 pool electrical (E96003901) and a 1995 wood fence (B95000476). Ask your agent or attorney whether they need to be closed before closing.'],
-    ['A/C age','The report you shared says about 2 years old, but the last A/C permit is 2009 and none exists since. Read the data plates on the condenser and air handler.'],
-    ['Unpermitted items','No permit on file for the water heater, the gas pool heater or the propane line. Ask the seller for install dates and paperwork.'],
+    ['Expired permits','Three county permits expired without a final inspection: the 2009 A/C change-out (H09003425), the 1996 pool electrical (E96003901) and a 1995 wood fence (B95000476). By state law the county cannot penalize an arms-length buyer for them and may close permits over 6 years old without an inspection. Still open: whether the seller closes them before closing, and who the contractors were.'],
+    ['A/C age','The report you shared says about 2 years old, but the last A/C permit is 2009 and none exists since. The county requires a mechanical permit for any A/C replacement, so a recent change-out would be unpermitted work. Still open: read the data plates on the condenser and air handler, and run a parcel search of county permits.'],
+    ['Unpermitted items','No permit on file for the water heater, the gas pool heater or the propane line. The county requires a plumbing permit for a water heater change-out and its gas permit covers pool heaters, so each should have one. Still open: a parcel search to rule out permits filed under another address spelling; ask the seller for install dates and paperwork.'],
     ['Interior dimensions','Rooms are traced from the listing tour\'s top-down scan and agree with the county footprint within about half a foot. Angled walls are squared off, and the garage and closets were not scanned.'],
     ['Polybutylene','The 2019 re-pipe was permitted and passed inspection, and the old garage manifold is cut off and abandoned. Still have the inspector confirm the stubs behind it are dead and no gray pipe remains in service in the attic or on the line from the meter.'],
     ['Liens and mortgages','The deed chain is complete, but liens, mortgages and open permits were not searched. Your title commitment covers them.'],
