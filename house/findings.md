@@ -29,7 +29,7 @@ Severity levels: Act now, Plan for it, Keep an eye on it. In the Evidence line, 
 - Severity: Act now
 - System: Heating and cooling
 - Components: `cond`, `ah`
-- Why it matters: You were told the A/C is about 2 years old. The last county A/C permit is from September 2009 and nothing has been filed since. Either a newer system went in without a permit, or the 2009 system is still there at 17 years old, past its typical 10 to 15 years here.
+- Why it matters: You were told the A/C is about 2 years old. The last county A/C permit is from September 2009 and nothing has been filed since. The county requires a mechanical permit for any A/C replacement, so either a newer system went in without one, or the 2009 system is still there at 17 years old, past its typical 10 to 15 years here.
 - Evidence: Verified: county permit H09003425 (5 ton, 15 SEER, expired with no inspection). Reported: about 2 years old, from the report you shared.
 - Suggested action: Read the data plates on the condenser and air handler during inspection. If it is the 2009 system, ask for a credit toward replacement.
 - Who: Home inspector, then A/C contractor
@@ -41,9 +41,9 @@ Severity levels: Act now, Plan for it, Keep an eye on it. In the Evidence line, 
 - Severity: Act now
 - System: Site
 - Components: `cond`, `pool`, `fence`
-- Why it matters: Expired permits stay with the property, not the seller. Title insurance does not cover them, and the county can require them to be closed before issuing new permits.
-- Evidence: Verified: A/C change-out 2009 (H09003425), pool electrical 1996 (E96003901), wood fence 1995 (B95000476).
-- Suggested action: Ask your attorney to order a permit and municipal lien search and to require the seller to close or resolve these before closing.
+- Why it matters: Expired permits stay with the property, not the seller, and title insurance does not cover them. State law limits the downside for a buyer: the county may not fine an arms-length buyer or refuse them new permits only because a previous owner left a permit unclosed, and it may close a permit more than 6 years old without an inspection if it sees no safety hazard. The county's stated practice is that an expired permit is replaced with a new permit and the remaining inspections are done.
+- Evidence: Verified: A/C change-out 2009 (H09003425), pool electrical 1996 (E96003901), wood fence 1995 (B95000476). Verified: Florida Statutes s. 553.79(17) and (18) (2023 text); Orange County Fast Track FAQ on expired permits.
+- Suggested action: Ask your attorney to order a permit and municipal lien search and to have the seller close these before closing. All three are more than 6 years old, so the county has the power to close them without an inspection; the county's contact for expired permits is PermittingServices@ocfl.net.
 - Who: Closing attorney
 - Cost range: none given
 - Insurance item: no
@@ -89,8 +89,8 @@ Severity levels: Act now, Plan for it, Keep an eye on it. In the Evidence line, 
 - Severity: Act now
 - System: Pool and spa
 - Components: `heater`, `propane`, `wh`
-- Why it matters: All three look recent but the county has no permit for any of them. Unpermitted gas work is a safety question first and a paperwork question second.
-- Evidence: Observed in your video. Verified: no matching permit in the county record.
+- Why it matters: All three look recent but the county has no permit for any of them. The county requires a plumbing permit to replace a water heater, and its gas permit application lists pool heaters. Unpermitted gas work is a safety question first and a paperwork question second.
+- Evidence: Observed in your video. Verified: no matching permit in the county's address search; the county's permit guide and gas permit application.
 - Suggested action: Ask the seller for install dates and invoices, and whether the propane tank is owned or leased. Have the gas line checked.
 - Who: Seller, then licensed gas contractor
 - Cost range: none given

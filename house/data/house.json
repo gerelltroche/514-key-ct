@@ -280,15 +280,15 @@
  "openItems": [
   [
    "Expired permits",
-   "Three county permits expired without a final inspection: the 2009 A/C change-out (H09003425), the 1996 pool electrical (E96003901) and a 1995 wood fence (B95000476). Ask your agent or attorney whether they need to be closed before closing."
+   "Three county permits expired without a final inspection: the 2009 A/C change-out (H09003425), the 1996 pool electrical (E96003901) and a 1995 wood fence (B95000476). By state law the county cannot penalize an arms-length buyer for them and may close permits over 6 years old without an inspection. Still open: whether the seller closes them before closing, and who the contractors were."
   ],
   [
    "A/C age",
-   "The report you shared says about 2 years old, but the last A/C permit is 2009 and none exists since. Read the data plates on the condenser and air handler."
+   "The report you shared says about 2 years old, but the last A/C permit is 2009 and none exists since. The county requires a mechanical permit for any A/C replacement, so a recent change-out would be unpermitted work. Still open: read the data plates on the condenser and air handler, and run a parcel search of county permits."
   ],
   [
    "Unpermitted items",
-   "No permit on file for the water heater, the gas pool heater or the propane line. Ask the seller for install dates and paperwork."
+   "No permit on file for the water heater, the gas pool heater or the propane line. The county requires a plumbing permit for a water heater change-out and its gas permit covers pool heaters, so each should have one. Still open: a parcel search to rule out permits filed under another address spelling; ask the seller for install dates and paperwork."
   ],
   [
    "Interior dimensions",
@@ -1596,7 +1596,7 @@
     "cond",
     "ah"
    ],
-   "why": "You were told the A/C is about 2 years old. The last county A/C permit is from September 2009 and nothing has been filed since. Either a newer system went in without a permit, or the 2009 system is still there at 17 years old, past its typical 10 to 15 years here.",
+   "why": "You were told the A/C is about 2 years old. The last county A/C permit is from September 2009 and nothing has been filed since. The county requires a mechanical permit for any A/C replacement, so either a newer system went in without one, or the 2009 system is still there at 17 years old, past its typical 10 to 15 years here.",
    "ev": "Verified: county permit H09003425 (5 ton, 15 SEER, expired with no inspection). Reported: about 2 years old, from the report you shared.",
    "act": "Read the data plates on the condenser and air handler during inspection. If it is the 2009 system, ask for a credit toward replacement.",
    "who": "Home inspector, then A/C contractor",
@@ -1613,9 +1613,9 @@
     "pool",
     "fence"
    ],
-   "why": "Expired permits stay with the property, not the seller. Title insurance does not cover them, and the county can require them to be closed before issuing new permits.",
-   "ev": "Verified: A/C change-out 2009 (H09003425), pool electrical 1996 (E96003901), wood fence 1995 (B95000476).",
-   "act": "Ask your attorney to order a permit and municipal lien search and to require the seller to close or resolve these before closing.",
+   "why": "Expired permits stay with the property, not the seller, and title insurance does not cover them. State law limits the downside for a buyer: the county may not fine an arms-length buyer or refuse them new permits only because a previous owner left a permit unclosed, and it may close a permit more than 6 years old without an inspection if it sees no safety hazard. The county's stated practice is that an expired permit is replaced with a new permit and the remaining inspections are done.",
+   "ev": "Verified: A/C change-out 2009 (H09003425), pool electrical 1996 (E96003901), wood fence 1995 (B95000476). Verified: Florida Statutes s. 553.79(17) and (18) (2023 text); Orange County Fast Track FAQ on expired permits.",
+   "act": "Ask your attorney to order a permit and municipal lien search and to have the seller close these before closing. All three are more than 6 years old, so the county has the power to close them without an inspection; the county's contact for expired permits is PermittingServices@ocfl.net.",
    "who": "Closing attorney",
    "cost": null,
    "ins": false
@@ -1678,8 +1678,8 @@
     "propane",
     "wh"
    ],
-   "why": "All three look recent but the county has no permit for any of them. Unpermitted gas work is a safety question first and a paperwork question second.",
-   "ev": "Observed in your video. Verified: no matching permit in the county record.",
+   "why": "All three look recent but the county has no permit for any of them. The county requires a plumbing permit to replace a water heater, and its gas permit application lists pool heaters. Unpermitted gas work is a safety question first and a paperwork question second.",
+   "ev": "Observed in your video. Verified: no matching permit in the county's address search; the county's permit guide and gas permit application.",
    "act": "Ask the seller for install dates and invoices, and whether the propane tank is owned or leased. Have the gas line checked.",
    "who": "Seller, then licensed gas contractor",
    "cost": null,
