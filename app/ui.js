@@ -6,7 +6,8 @@
   const money = n => n >= 1000 ? '$' + (n / 1000).toFixed(n % 1000 ? 1 : 0).replace(/\.0$/, '') + 'k' : '$' + n;
   const range = c => money(c.lo) + ' to ' + money(c.hi);
   const today = () => new Date().toISOString().slice(0, 10);
-  const ui = { mode: 'buy', sec: 'overview', q: '', ffilter: 'all', sysOpen: null, card: null, hsub: 'timeline' };
+  const ui = { mode: 'buy', sec: 'overview', q: '', ffilter: 'all', sysOpen: null, card: null, back: null, hsub: 'timeline' };
+  const PHONE = matchMedia('(max-width:900px)');
 
   // ---------- saved records: this artifact's database when available, this browser otherwise ----------
   const Store = { d: { checks: {}, tasks: {}, facts: {}, swaps: {}, log: {} }, db: null, ready: false, dirty: {}, chain: {} };
@@ -99,8 +100,8 @@
     const tasks = H.tasks.map(t => ({ t, s: taskState(t) })), over = tasks.filter(x => x.s.over), unlogged = tasks.filter(x => !x.s.last), soon = tasks.filter(x => x.s.last && !x.s.over).sort((a, b) => a.s.days - b.s.days).slice(0, 3);
     const open = H.findings.filter(f => chk(f.id) !== 'done' && f.sev === 'now'), fc = forecast(5), missing = H.facts.filter(f => f[1] == null && !Store.d.facts[f[0]]).length;
     let h = '<p class="verdict">Everything about the house in one place. Start with the emergency card, then log each upkeep task once so reminders have a starting date.</p>';
-    h += tiles([[over.length, 'upkeep tasks overdue', unlogged.length + ' not logged yet', 'upkeep'], [range(fc.d), 'replacements in 5 years', 'about ' + money(Math.round(fc.d.hi / 5 / 100) * 100) + ' a year at the high end', 'plan'], [open.length, 'open items from purchase', 'carried over from the buying review', 'findings:now'], [missing, 'facts to fill in', 'filter size, paint colors, panel', 'records']]);
     h += '<h3>If something goes wrong</h3><div class="quick">' + H.emergency.slice(0, 4).map(e => '<button class="chipbtn" data-emg="' + e.id + '">' + esc(e.t) + '</button>').join('') + '<button class="chipbtn ghost" data-go="emergency">All 8</button></div>';
+    h += tiles([[over.length, 'upkeep tasks overdue', unlogged.length + ' not logged yet', 'upkeep'], [range(fc.d), 'replacements in 5 years', 'about ' + money(Math.round(fc.d.hi / 5 / 100) * 100) + ' a year at the high end', 'plan'], [open.length, 'open items from purchase', 'carried over from the buying review', 'findings:now'], [missing, 'facts to fill in', 'filter size, paint colors, panel', 'records']]);
     h += '<h3>Coming up</h3>' + (soon.length || over.length ? '<ul class="list">' + over.concat(soon).map(x => taskRow(x.t)).join('') + '</ul>' : '<p class="empty">Nothing is scheduled yet. Open Upkeep and mark when each task was last done.</p>') + '<button class="more" data-go="upkeep">Open the upkeep schedule</button>';
     h += '<h3>By system</h3>' + sysRows();
     return h;
@@ -124,7 +125,7 @@
     let h = sectionHead('History', 'Who owned the house, what the county has on file and what changed when.') + '<div class="chips">' + [['timeline', 'Timeline'], ['owners', 'Owners'], ['permits', 'Permits'], ['taxes', 'Taxes']].map(c => '<button class="chip" data-hsub="' + c[0] + '" aria-pressed="' + (ui.hsub === c[0]) + '">' + c[1] + '</button>').join('') + '</div>';
     const BAS = { official: ['Verified', 'v'], aggregator: ['Reported', 'r'], listing: ['Reported', 'r'], you: ['From you', 'o'], estimate: ['Estimated', 'e'] };
     if (ui.hsub === 'timeline') h += '<ol class="tl">' + H.events.map(e => { const v = TW.ym(e[0]), past = v <= st.asOf + 0.01, on = Math.abs(v - st.asOf) < 0.01; return '<li class="' + (past ? 'past' : 'future') + (on ? ' on' : '') + '"><button class="lnk" data-date="' + e[0] + '">' + TW.ymNice(v) + '</button><span>' + esc(e[1]) + '</span><em><span class="pv ' + BAS[e[2]][1] + '">' + BAS[e[2]][0] + '</span></em></li>'; }).join('') + '</ol><p class="fine">Click a date to set the model and all ages to that moment.</p>';
-    if (ui.hsub === 'owners') { const cur = H.owners.findIndex(o => st.asOf < o.t); h += '<ol class="own">' + H.owners.map((o, i) => '<li class="' + (i === cur ? 'on' : '') + '"><strong>' + esc(o.who) + '</strong><span class="mono">' + esc(o.from) + ' to ' + esc(o.to) + ' · ' + esc(o.held) + '</span><p>' + esc(o.note) + '</p></li>').join('') + '<li class="' + (cur < 0 ? 'on' : '') + '"><strong>You</strong><span class="mono">from Jan 20, 2027 if the sale closes as planned</span><p>$560,000 as-is offer signed Dec 17, 2026.</p></li></ol><p class="fine">From the Orange County Property Appraiser sales history.</p>'; }
+    if (ui.hsub === 'owners') { const cur = H.owners.findIndex(o => st.asOf < o.t); h += '<ol class="own">' + H.owners.map((o, i) => '<li class="' + (i === cur ? 'on' : '') + '"><strong>' + esc(o.who) + '</strong><span class="mono">' + esc(o.from) + ' to ' + esc(o.to) + ' · ' + esc(o.held) + '</span><p>' + esc(o.note) + '</p></li>').join('') + '<li class="' + (cur < 0 ? 'on' : '') + '"><strong>You</strong><span class="mono">if the sale closes</span><p>Under contract.</p></li></ol><p class="fine">From the Orange County Property Appraiser sales history.</p>'; }
     if (ui.hsub === 'permits') h += '<div class="tw"><table><thead><tr><th>Permit</th><th>Date</th><th>Work</th><th>Status</th></tr></thead><tbody>' + H.permits.map(p => '<tr><td class="mono">' + p[0] + '</td><td class="mono">' + p[1] + '</td><td>' + esc(p[2]) + '</td><td>' + (p[3] === 'Expired' ? '<span class="sev now">Expired</span>' : 'Complete') + '</td></tr>').join('') + '</tbody></table></div><p class="fine">Orange County permit search, 15 records. No permit exists for the water heater, pool heater, gas line or any A/C work after 2009.</p>';
     if (ui.hsub === 'taxes') h += '<div class="bars">' + H.tax.map(t => '<div><i style="height:' + Math.round(t[1] / 90) + 'px"></i><b>' + String(t[0]).slice(2) + '</b></div>').join('') + '</div><p class="fine">Property tax bills, 2017 to 2026: $5,082 to $8,757, with no homestead exemption in any year. The assessment resets after a sale.</p>';
     return h;
@@ -204,7 +205,13 @@
     return h;
   }
   function cardEmg(e) { return '<p class="crumb">Emergency</p><h3>' + esc(e.t) + '</h3><p class="tags">' + (e.conf === 'find' ? '<span class="sev now">Not located yet</span>' : '<span class="pv o">Seen in video</span>') + '</p><h4>Where</h4><p>' + esc(e.where) + '</p><h4>What to do</h4><p>' + esc(e.how) + '</p><h4>Related part</h4><ul class="list">' + compRow(e.c) + '</ul>'; }
-  function showCard(c) { ui.card = c; const el = $('card'), body = $('cardbody');
+  function placeCard() { const home = PHONE.matches ? document.querySelector('aside') : $('stage'); if ($('card').parentNode !== home) home.appendChild($('card')); }
+  function showCard(c) { const el = $('card'), body = $('cardbody');
+    // a part opened from a finding or an emergency card goes back to that card, not to the list
+    if (c && c !== ui.card) { if (c.type === 'comp' && ui.card && ui.card.type !== 'comp') ui.back = ui.card; else if (c.type !== 'comp') ui.back = null; }
+    if (!c) ui.back = null;
+    ui.card = c; placeCard(); $('stage').classList.toggle('focus', !!c);
+    $('cardclose').querySelector('.bk').textContent = c && c.type === 'comp' && ui.back ? '‹ Back to ' + (ui.back.type === 'find' ? 'finding ' + ui.back.f.id.slice(1) : 'the emergency card') : '‹ Back to the list';
     if (!c) { el.hidden = true; return; }
     body.innerHTML = c.type === 'find' ? cardFind(c.f) : c.type === 'emg' ? cardEmg(c.e) : cardComp(c.id, c.sel); el.hidden = false; body.scrollTop = 0; }
 
@@ -214,25 +221,33 @@
       const meshes = f.c.reduce((a, c) => a.concat(TW.meshesOf(c).filter(m => m.userData.g !== 'ceil')), []);
       if (meshes.length) { TW.select({ comp: f.c[0], label: f.t, meshes, userData: {} }); if (f.view && TW.VIEWS[f.view] && f.c.length > 1) { const keep = f.layers.slice(); TW.VIEWS[f.view](); if (keep.length) TW.solo(keep); TW.select({ comp: f.c[0], label: f.t, meshes, userData: {} }); } else TW.fit(meshes.slice(0, 200)); }
       else if (f.view && TW.VIEWS[f.view]) TW.VIEWS[f.view](); }
-    showCard({ type: 'find', f }); syncBar(); }
+    showCard({ type: 'find', f }); setPins(); syncBar(); }
   function openComp(id) { TW.selectComp(id); }
   function openEmg(id) { const e = H.emergency.find(x => x.id === id); if (!e) return; if (st.walls === 'solid') TW.setWalls('ghost'); TW.selectComp(e.c, false); TW.focusPoint(e.at, 32); showCard({ type: 'emg', e }); setPins(); syncBar(); }
   function go(target) { const p = target.split(':'); if (p[0] === 'findings' && ui.mode === 'own') ui.mode = 'buy'; ui.sec = p[0]; if (p[1]) ui.ffilter = p[1]; render(); }
   function setAsOf(v) { const T0 = 1994, T1 = 2045; v = Math.max(T0, Math.min(T1 + 11 / 12, Math.round(v * 12) / 12)); TW.setAsOf(v); $('date').value = Math.round((v - T0) * 12); $('month').value = TW.ymStr(v);
     const oi = H.owners.findIndex(o => v < o.t), o = oi < 0 ? 'You, if the sale closes' : H.owners[oi].who, age = v - 1995.04;
     $('datelabel').innerHTML = '<strong>' + TW.ymNice(v) + '</strong><span>' + (age < 0 ? 'Before the first sale' : 'House is ' + Math.floor(age) + ' years old') + '</span><span>Owner: ' + esc(o) + '</span>' + (v > TW.NOW + 0.01 ? '<span class="fut">Projection</span>' : v < TW.NOW - 0.01 ? '<span class="fut">Looking back</span>' : '');
+    const off = Math.abs(v - TW.NOW) > 0.01, tc = $('timechip'); tc.textContent = TW.ymNice(v) + (off ? ' ↺' : ''); tc.classList.toggle('off', off); tc.setAttribute('aria-label', 'Showing ' + TW.ymNice(v) + '. Change the date');
     render(); if (ui.card) showCard(ui.card); }
+  // Pins follow the panel: one pin while a card is open, otherwise the same items the list is showing.
   function setPins() {
-    if (ui.sec === 'emergency' || (ui.card && ui.card.type === 'emg')) { TW.setPins(H.emergency.map((e, i) => ({ id: e.id, label: '!', cls: e.conf === 'find' ? 'now' : 'emg', title: e.t, at: e.at })), openEmg); return; }
-    const show = ui.mode === 'buy' || ui.sec === 'findings';
-    TW.setPins(show ? H.findings.filter(f => f.c.length && chk(f.id) !== 'done').map(f => { const a = TW.anchorOf(f.c[0]); return a && { id: f.id, label: f.id.slice(1), cls: f.sev, title: SEV[f.sev][0] + ': ' + f.t, at: a }; }).filter(Boolean) : [], id => openFind(id));
+    const E = e => ({ id: e.id, label: '!', cls: e.conf === 'find' ? 'now' : 'emg', title: e.t, at: e.at });
+    const F = f => { const a = f.c.length && TW.anchorOf(f.c[0]); return a && { id: f.id, label: f.id.slice(1), cls: f.sev, title: SEV[f.sev][0] + ': ' + f.t, at: a }; };
+    if (ui.card && ui.card.type === 'emg') { TW.setPins([E(ui.card.e)], openEmg); return; }
+    if (ui.card && ui.card.type === 'find') { TW.setPins([F(ui.card.f)].filter(Boolean), id => openFind(id)); return; }
+    if (ui.sec === 'emergency') { TW.setPins(H.emergency.map(E), openEmg); return; }
+    const show = ui.mode === 'buy' || ui.sec === 'findings', ff = ui.sec === 'findings' ? ui.ffilter : ui.sec === 'overview' ? 'now' : 'all';
+    const list = !show ? [] : H.findings.filter(f => chk(f.id) !== 'done' && (ff === 'all' || ff === 'open' || (ff === 'ins' ? f.ins : f.sev === ff)));
+    TW.setPins(list.map(F).filter(Boolean), id => openFind(id));
   }
 
   // ---------- render ----------
   function render() {
     document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === ui.mode));
     if (!NAV[ui.mode].some(n => n[0] === ui.sec)) ui.sec = 'overview';
-    $('secnav').innerHTML = NAV[ui.mode].map(n => '<button role="tab" data-sec="' + n[0] + '" aria-selected="' + (n[0] === ui.sec) + '">' + n[1] + '</button>').join('');
+    const nav = $('secnav'); nav.innerHTML = NAV[ui.mode].map(n => '<button role="tab" data-sec="' + n[0] + '" aria-selected="' + (n[0] === ui.sec) + '">' + n[1] + '</button>').join('');
+    const cur = nav.querySelector('[aria-selected="true"]'); if (cur) nav.scrollLeft = Math.max(0, cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2);
     const pane = $('pane'), keep = document.activeElement && document.activeElement.id === 'sysq', pos = keep ? document.activeElement.selectionStart : 0, sc = pane.dataset.sec === ui.sec ? pane.scrollTop : 0;
     pane.innerHTML = R[ui.sec](); pane.dataset.sec = ui.sec; pane.scrollTop = sc;
     if (keep && $('sysq')) { $('sysq').focus(); try { $('sysq').setSelectionRange(pos, pos); } catch (e) {} }
@@ -244,6 +259,9 @@
     document.querySelectorAll('[data-sysk]').forEach(b => b.setAttribute('aria-pressed', !!st.sys[b.dataset.sysk]));
     const n = Object.keys(st.sys).filter(k => st.sys[k]).length; $('sysbtn').textContent = n ? 'Inside the walls · ' + n : 'Inside the walls'; $('sysbtn').setAttribute('aria-pressed', n > 0);
     $('b-heat').setAttribute('aria-pressed', st.heat); $('heatkey').hidden = !st.heat; $('walkui').hidden = st.view !== 'walk'; $('legend').hidden = !n;
+    $('viewbtn').textContent = 'View: ' + { '3d': '3D', plan: 'Floor plan', walk: 'Walk' }[st.view] + (st.walls !== 'solid' ? ' · ' + { open: 'roof off', cut: 'cutaway', ghost: 'see-through' }[st.walls] : '') + (n && st.walls !== 'ghost' ? ' · ' + n + ' inside' : '');
+    document.querySelectorAll('#legend [data-k]').forEach(s => { s.hidden = !st.sys[s.dataset.k]; });
+    $('stage').classList.toggle('haspins', st.view === '3d' && !!document.querySelector('#pins .pin'));
     drawPip();
     $('hint').textContent = st.view === 'walk' ? 'Click the floor to walk there. Drag to look around. Your video still for each room shows on the left.' : st.view === 'plan' ? 'Drag to move, scroll to zoom. Click a room or a pin.' : 'Drag to turn, scroll to zoom, right-drag to move. Double-click to zoom to something.';
   }
@@ -252,7 +270,7 @@
   document.addEventListener('click', e => {
     const t = e.target.closest('button,[data-go]'); if (!t) { if (!e.target.closest('#syspop,#sysbtn')) $('syspop').hidden = true; if (!e.target.closest('#search')) $('results').hidden = true; return; }
     const d = t.dataset;
-    if (d.mode) { ui.mode = d.mode; ui.sec = 'overview'; showCard(null); TW.select(null); render(); }
+    if (d.mode) { ui.mode = d.mode; ui.sec = 'overview'; showCard(null); TW.select(null); TW.solo([]); if (st.walls === 'ghost') TW.setWalls('solid'); render(); syncBar(); }
     else if (d.sec) { ui.sec = d.sec; render(); }
     else if (d.go) go(d.go);
     else if (d.find) openFind(d.find);
@@ -278,11 +296,15 @@
     else if (t.id === 'sysbtn') { $('syspop').hidden = !$('syspop').hidden; }
     else if (t.id === 'b-home') { TW.VIEWS.home(); syncBar(); }
     else if (t.id === 'b-heat') { TW.setHeat(!st.heat); syncBar(); }
-    else if (t.id === 'cardclose') { showCard(null); TW.select(null); setPins(); }
+    else if (t.id === 'cardclose') { const b = ui.back; if (b) { ui.back = null; if (b.type === 'find') openFind(b.f.id); else openEmg(b.e.id); } else { const x = ui.card && ui.card.type !== 'comp'; showCard(null); TW.select(null); if (x) { TW.solo([]); if (st.walls === 'ghost') TW.setWalls('solid'); } setPins(); syncBar(); } }
+    else if (t.id === 'viewbtn') { const on = $('stage').classList.toggle('baropen'); t.setAttribute('aria-expanded', on); }
+    else if (t.id === 'sizebtn') { const on = document.body.classList.toggle('bigstage'); t.setAttribute('aria-pressed', on); t.textContent = on ? 'Smaller' : 'Bigger'; }
+    else if (t.id === 'timechip') { const on = document.body.classList.toggle('timeopen'); t.setAttribute('aria-expanded', on); }
     else if (t.id === 'today') setAsOf(TW.NOW);
     else if (t.id === 'copyrep') copyReport();
     else if (d.res) pickResult(d.res);
     if (!e.target.closest('#syspop,#sysbtn')) $('syspop').hidden = true;
+    if (!e.target.closest('#bar,#mbar,#syspop')) { $('stage').classList.remove('baropen'); $('viewbtn').setAttribute('aria-expanded', false); }
   });
   function showSys(s) { if (!s) return; if (s.view && TW.VIEWS[s.view]) TW.VIEWS[s.view](); syncBar(); }
   document.addEventListener('input', e => { const t = e.target;
@@ -331,5 +353,7 @@
   function start(saved) { saved = saved || {}; if (saved.mode) ui.mode = saved.mode; if (saved.sec) ui.sec = saved.sec; TW.setSwaps(Store.d.swaps); saveState('Saved in this browser only'); setAsOf(saved.asOf || TW.NOW); syncBar(); connect(); }
   try { if (hot && hot.snapshot) hot.snapshot(() => ({ mode: ui.mode, sec: ui.sec, asOf: st.asOf })); } catch (e) {}
   if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+  function fitPhone() { placeCard(); $('q').placeholder = PHONE.matches ? 'Search' : 'Search the house: roof, water shutoff, 2018…  ( / )'; }
+  PHONE.addEventListener('change', fitPhone); fitPhone();
   window.__ui = { ui, Store, openFind, openEmg, go, render, setAsOf };
 })();
