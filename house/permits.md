@@ -22,7 +22,7 @@ Last updated 2026-12-18.
 | E94013662 | 09/16/1994 | Electrical | Complete | New house. |
 | B94014479 | 08/29/1994 | Residential (new house) | Complete | |
 
-Contractor names were not captured for any permit.
+Contractor names were not captured for any permit. A second attempt on 2026-12-18 was stopped by the search site's human check; see open-questions.md.
 
 ## Expired without a final inspection
 
@@ -30,7 +30,19 @@ Contractor names were not captured for any permit.
 - E96003901, the 1996 pool electrical sub-permit.
 - B95000476, the 1995 wood fence. Sources disagree on this one: the county search list shows it as Complete, while its detail page shows an expired intake with no inspections. The model data treats it as Expired.
 
+How the law treats these (Record: Florida Statutes s. 553.79(17) and (18), 2023 text; Orange County Fast Track FAQ):
+
+- The county may close a permit 6 years after it was issued, without a final inspection, if it finds no apparent safety hazard. All three are old enough.
+- Any owner, including a later one, may close an expired permit by using the original contractor, hiring another licensed contractor, or acting as owner-builder.
+- The county may not deny a permit to, cite or fine an arms-length purchaser only because a previous owner's permit was not closed.
+- The county's own FAQ says expired permits are replaced with new permits and the remaining inspections performed. Which route it applies to 17 to 31 year old permits is a question for PermittingServices@ocfl.net (Guess: not asked).
+- The equipment under H09003425 may no longer be on site if the A/C was replaced later (see the A/C age question).
+
 ## Work with no permit found
+
+"None found" means none in the Fast Track address search for "514 Key". A parcel-number search has not been run.
+
+Whether a permit was required (Record: Orange County "Do I need a permit" guide, Fast Track FAQ, gas permit application form): A/C replacement, yes, a mechanical permit always. Water heater change-out, yes, a plumbing permit and possibly electrical. Electrical panel change-out, yes. New exterior windows, yes. Gas pool heater: the gas permit application lists pool heaters; the guide does not name them separately. Propane tank and screen enclosure: not addressed in the guide.
 
 - Any A/C work after 2009 (a seller-side report says the A/C is about 2 years old).
 - Water heater.

@@ -15,6 +15,8 @@ Last updated 2026-12-18.
 | Seller-side report shared by the buyer | Roof about 8 years old, A/C about 2 years old, polybutylene supply pipes replaced, a past hurricane roof leak | Reported | Supplied by the buyer |
 | Buyer walkthrough videos, dated 2026-11-30 (exterior) and 2026-12-17 | Everything tagged Seen: equipment brands, finishes, fixtures, locations of panel, water heater, air handler, equipment pad, propane tank | Seen | Three video files, 832 x 464 pixels; frames extracted and reviewed. Audio not captured |
 | Buyer's own account | That the old garage manifold lines are cut and it was never reconnected | Reported | Told in chat |
+| Florida Statutes s. 553.79(17) and (18) | Who may close an open or expired permit, the 6-year administrative closing, protection of arms-length purchasers | Record | Fetched 2026-12-18 from flsenate.gov (2023 text; enacted 2019, then numbered (15) and (16)) |
+| Orange County permit guidance | Which work needs a permit (A/C, water heater, panel, windows, pool), the county's stated handling of expired permits | Record | Fetched 2026-12-18: `https://ocfl.net/PermitsLicenses/DoINeedaPermit.aspx`, `https://engageorange.ocfl.net/fast-track-permitting-services/faqs`, and the county gas permit application form |
 | Comparable fireplace unit manual | Flue dimensions and clearances used for the chimney estimate | Guess | Research agent; the actual make and model are unknown |
 | Era-typical construction practice | Slab, framing, truss, wiring, drain and duct routes | Guess | Research agent; nothing specific to this house |
 
@@ -22,6 +24,7 @@ Last updated 2026-12-18.
 
 - The county's property appraiser and permit sites blocked automated access. Facts from them were read from pages opened in the buyer's browser on 2026-12-18.
 - Liens, mortgages, code-enforcement cases and notices of commencement were not searched.
-- Contractor names were not captured for any permit.
+- Contractor names were not captured for any permit. On 2026-12-18 the Fast Track search showed a typed-character human check, which must be answered by a person.
+- The Orange County Comptroller official-records site (notices of commencement, liens, mortgages) requires accepting terms that prohibit automated tools, so it was not searched by an agent.
 - A research pass found that a neighboring house on the same cul-de-sac (508 Key Ct) had a whole-house re-pipe in 2019 (aggregator data). It was used as supporting evidence for polybutylene being the original plumbing in the tract before this house's own re-pipe permit was retrieved.
 - Photos in `app/photos/` are frames taken from the walkthrough videos.
