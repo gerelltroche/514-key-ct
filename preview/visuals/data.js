@@ -35,9 +35,9 @@ window.HOUSE = (function () {
     ['showerA','Primary shower bath',50.1,59,46.4,50.9,'tile',8,'Vanity, walk-in shower with two obscure windows at the corner, and a toilet with an exterior door to the lanai. Fixture positions are approximate.'],
     ['laundry','Laundry',13.3,19.7,21.3,29,'tile',8,'Listing size 6.4 x 7.6. Washer and dryer on the north side, utility sink. Door to the garage.'],
     ['hall','South wing hall',13.3,20.1,29.2,32.6,'tile',8,'Large ceiling return-air grille here.'],
-    ['hall2','South wing vestibule',11.3,16.9,32.6,35.1,'tile',8,'Bedroom 4 and Bath 4 open off this vestibule through doors on 45 degree walls.'],
+    ['hall2','South wing vestibule',11.3,16.9,32.6,35.1,'tile',8,'Bedroom 4 and Bath 4 open off this vestibule through doors on 45 degree walls. A third, plain 45 degree wall runs from beside the Bedroom 3 door to the Bedroom 4 door (seen in the hall frame of your video).'],
     ['bed3','Bedroom 3',0.1,13,21.3,32.3,'carpet',8,'Listing size 12.7 x 11.1.'],
-    ['closets','Bedroom 4 closet',0.1,11.3,32.6,34.8,'carpet',8,'Not scanned. Closet doors seen beside the bedroom door in your video.'],
+    ['closets','Bedroom 4 closet',0.1,11.3,32.6,34.8,'carpet',8,'Not scanned. Closet doors seen beside the bedroom door in your video. Its east end is drawn running to the back of the angled vestibule wall; what is really behind that wall is a guess.'],
     ['bed4','Bedroom 4',0.1,13.8,35,46.3,'carpet',8,'Listing size 13.4 x 11.1.'],
     ['bath4','Bath 4 (pool bath)',14,19.4,35.1,46.3,'tile',8,'Vanity and toilet on one side, tub and shower at the rear, exterior door with frosted glass to the lanai.']
   ];
@@ -83,15 +83,21 @@ window.HOUSE = (function () {
     {d:'Y',c:59,a:47.6,b:50.3,h0:4,h1:6.6,k:'obs',n:'Shower window (obscure glass)'},
     {d:'Y',c:50.1,a:47.2,b:49.8,h0:0,h1:6.8,k:'xdoor',n:'Exterior door, shower bath to lanai'},
     {d:'Y',c:20.1,a:29.5,b:32.4,h0:0,h1:7,k:'open'},
-    {d:'X',c:29.1,a:15,b:17.6,h0:0,h1:6.8,k:'door',n:'Laundry door'},
+    // Door leaves are drawn open at 90 degrees, hinged at a and swinging toward +c unless hinge:'b' or swing:-1 says otherwise.
+    // Laundry door: its jamb sits at the corner by the Bedroom 3 door (seen in the hall frame of your video). The leaf is not in the hall in that frame;
+    // that it swings into the laundry on the south jamb, to rest on the south wall, is a guess.
+    {d:'X',c:29.1,a:13.7,b:16.3,h0:0,h1:6.8,k:'door',swing:-1,n:'Laundry door'},
     {d:'X',c:21.1,a:14,b:16.7,h0:0,h1:6.8,k:'door',n:'Door from laundry to garage'},
     {d:'X',c:21.1,a:1.2,b:5.8,h0:0,h1:6.8,k:'cdoor',n:'Bedroom 3 closet doors'},
     {d:'X',c:34.9,a:6.3,b:10.8,h0:0,h1:6.8,k:'cdoor',n:'Bedroom 4 closet doors'},
-    {d:'X',c:32.75,a:13.5,b:16.7,h0:0,h1:8,k:'open'},
-    {d:'X',c:35,a:11.5,b:16.4,h0:0,h1:8,k:'open'},
-    {d:'Y',c:13.9,a:35,b:37.3,h0:0,h1:8,k:'open'},
+    {d:'X',c:32.75,a:13.3,b:16.7,h0:0,h1:8,k:'open'},
+    {d:'X',c:35,a:11.12,b:16.4,h0:0,h1:8,k:'open'},
+    {d:'Y',c:13.9,a:34.7,b:37.3,h0:0,h1:8,k:'open'},
+    // No wall across the east end of the Bedroom 4 closet: it runs through to the back of the vestibule's angled wall (guess; not scanned).
+    {d:'Y',c:11.3,a:32.4,b:35.3,h0:0,h1:8,k:'open'},
     {d:'X',c:46.3,a:14.2,b:16.8,h0:0,h1:6.8,k:'xdoor',n:'Exterior door, Bath 4 to lanai'},
-    {d:'Y',c:13.15,a:29.6,b:32.1,h0:0,h1:6.8,k:'door',n:'Bedroom 3 door'},
+    // Bedroom 3 door opens into the bedroom, hinged on the west jamb (seen in the Bedroom 3 frame of your video).
+    {d:'Y',c:13.15,a:29.6,b:32.1,h0:0,h1:6.8,k:'door',hinge:'b',swing:-1,n:'Bedroom 3 door'},
     {d:'Y',c:0,a:27.5,b:30.5,h0:2.5,h1:6.8,k:'win',n:'Bedroom 3 window'},
     {d:'Y',c:0,a:39.5,b:42.5,h0:2.5,h1:6.8,k:'win',n:'Bedroom 4 window'},
     {d:'X',c:46.3,a:8.7,b:11.6,h0:2.5,h1:6.8,k:'win',n:'Bedroom 4 rear window (from the scan)'},
@@ -120,6 +126,7 @@ window.HOUSE = (function () {
     {pts:[[50.3,46.2],[52.7,44],[52.9,44],[52.9,46.5],[50.3,46.5]],fl:'tile',room:'showerA'},
     {pts:[[54.7,44],[59,44],[59,46.4],[57,46.4]],fl:'carpet',room:'wic'},
     {pts:[[11.5,35],[13.9,35],[13.9,37.3]],fl:'tile',room:'hall2'},
+    {pts:[[11.3,32.6],[13.3,32.6],[11.4,34.9],[11.3,34.9]],fl:'carpet',room:'closets'},
     {pts:[[37.3,46.3],[38.8,46.3],[38.8,51.9],[38.7,51.9],[37.3,49.7]],fl:'carpet',room:'bay',ceil:8.5},
     {pts:[[44.4,46.3],[46.3,46.3],[44.4,48.3]],fl:'carpet',room:'bay',ceil:8.5}
   ];
@@ -128,8 +135,7 @@ window.HOUSE = (function () {
   const wallCap = [{d:'Y',c:37.1,a:12,b:29.7,h:8.5}];
   // Enclosed spaces the scan could not see into.
   const solids = [
-    {pts:[[47.5,24.6],[53.4,24.6],[53.4,27.2],[50.9,29.7],[47.5,29.7]],h:8,n:'Toilet room and linen closet off the tub bath (interiors not scanned; toilet and corner wire shelves seen in your video)'},
-    {pts:[[11.3,32.6],[13.3,32.6],[11.3,34.9]],h:8,n:'Angled corner of the vestibule'}
+    {pts:[[47.5,24.6],[53.4,24.6],[53.4,27.2],[50.9,29.7],[47.5,29.7]],h:8,n:'Toilet room and linen closet off the tub bath (interiors not scanned; toilet and corner wire shelves seen in your video)'}
   ];
 
   // Components: the material list. y = install year (null = unknown), yb = how we know the date,
@@ -272,9 +278,9 @@ window.HOUSE = (function () {
   ];
 
   const openItems = [
-    ['Expired permits','Three county permits expired without a final inspection: the 2009 A/C change-out (H09003425), the 1996 pool electrical (E96003901) and a 1995 wood fence (B95000476). Ask your agent or attorney whether they need to be closed before closing.'],
-    ['A/C age','The report you shared says about 2 years old, but the last A/C permit is 2009 and none exists since. Read the data plates on the condenser and air handler.'],
-    ['Unpermitted items','No permit on file for the water heater, the gas pool heater or the propane line. Ask the seller for install dates and paperwork.'],
+    ['Expired permits','Three county permits expired without a final inspection: the 2009 A/C change-out (H09003425), the 1996 pool electrical (E96003901) and a 1995 wood fence (B95000476). By state law the county cannot penalize an arms-length buyer for them and may close permits over 6 years old without an inspection. Still open: whether the seller closes them before closing, and who the contractors were.'],
+    ['A/C age','The report you shared says about 2 years old, but the last A/C permit is 2009 and none exists since. The county requires a mechanical permit for any A/C replacement, so a recent change-out would be unpermitted work. Still open: read the data plates on the condenser and air handler, and run a parcel search of county permits.'],
+    ['Unpermitted items','No permit on file for the water heater, the gas pool heater or the propane line. The county requires a plumbing permit for a water heater change-out and its gas permit covers pool heaters, so each should have one. Still open: a parcel search to rule out permits filed under another address spelling; ask the seller for install dates and paperwork.'],
     ['Interior dimensions','Rooms are traced from the listing tour\'s top-down scan and agree with the county footprint within about half a foot. Angled walls are squared off, and the garage and closets were not scanned.'],
     ['Polybutylene','The 2019 re-pipe was permitted and passed inspection, and the old garage manifold is cut off and abandoned. Still have the inspector confirm the stubs behind it are dead and no gray pipe remains in service in the attic or on the line from the meter.'],
     ['Liens and mortgages','The deed chain is complete, but liens, mortgages and open permits were not searched. Your title commitment covers them.'],

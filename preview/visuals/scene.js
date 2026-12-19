@@ -272,16 +272,16 @@
   const ROUGH = { tile: 0.38, bigtile: 0.32, quartz: 0.22, subway: 0.25, plank: 0.5, panel: 0.6, gdoor: 0.6, seam: 0.45, water: 0.06 };
   const ROUGHC = { appl: 0.4, ksink: 0.3, tub: 0.3, toilet: 0.3, lights: 0.5, trim: 0.65, idoor: 0.6, entry: 0.55, vanity: 0.6, cab: 0.6 };
   function mat(comp, color, o) {
-    o = o || {}; const key = comp + '|' + color + '|' + (o.slot || '') + '|' + (o.shell ? 1 : 0) + '|' + (o.op || 1) + (o.dbl ? 'd' : '') + '|' + (o.tex || '');
+    o = o || {}; const key = comp + '|' + color + '|' + (o.slot || '') + '|' + (o.shell ? 1 : 0) + '|' + (o.op || 1) + (o.dbl ? 'd' : '') + '|' + (o.tex || '') + (o.po ? '|po' + o.po : '');
     if (matIx[key]) return matIx[key];
     const op0 = o.op || 1, glassy = op0 < 1 && /window|slider|gblock|entry|shower/.test(comp);
     const rough = o.r != null ? o.r : glassy ? 0.08 : (ROUGH[o.tex] || ROUGHC[comp] || 0.9);
     const m = new T.MeshStandardMaterial({ color: lin(color), side: o.dbl ? T.DoubleSide : T.FrontSide, roughness: rough, metalness: o.mt != null ? o.mt : glassy ? 0.8 : 0 });
-    if (op0 >= 1) { m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; }   // same step for every opaque surface (keeps the edge lines clean); switched off in walk mode, see refreshLayers
+    if (op0 >= 1) { m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; if (o.po) { m.polygonOffsetFactor = 1 - o.po; m.polygonOffsetUnits = 1 - 2 * o.po; } }   // same step for every opaque surface (keeps the edge lines clean) and switched off in walk mode, see refreshLayers; po: wins the depth test over a coplanar face, and stays on in walk mode
     const rr = o.tex && TEX[o.tex] && TEX[o.tex].pbr ? TEX[o.tex].pbr.rough : rough, envI = glassy ? 1.5 : rr < 0.5 ? 0.7 : 0.32; m.envMapIntensity = envI;
     const op = o.op || 1; if (op < 1) { m.transparent = true; m.opacity = op; m.depthWrite = false; }
     m.userData.r0 = rough; deRepeat(m); if (o.tex) applyTex(m, o.tex);
-    mats.push({ m, comp, base: color, slot: o.slot || null, shell: !!o.shell, op, tex: o.tex || null, env: envI });
+    mats.push({ m, comp, base: color, slot: o.slot || null, shell: !!o.shell, op, tex: o.tex || null, env: envI, po: o.po || 0 });
     return (matIx[key] = m);
   }
   function reg(mesh, comp, label, grp, extra) {
@@ -357,7 +357,8 @@
     if (k.k === 'win' || k.k === 'obs') { const fr = (p, q, lo, hi, tt) => k.d === 'X' ? box(p, q, k.c - tt, k.c + tt, lo, hi, mTrim, 'window', n, 'shell', { noedge: 1 }) : box(k.c - tt, k.c + tt, p, q, lo, hi, mTrim, 'window', n, 'shell', { noedge: 1 }); fr(k.a, k.a + 0.14, k.h0, k.h1, 0.13); fr(k.b - 0.14, k.b, k.h0, k.h1, 0.13); fr(k.a, k.b, k.h0, k.h0 + 0.14, 0.13); fr(k.a, k.b, k.h1 - 0.14, k.h1, 0.13); if (k.h1 - k.h0 < 6) fr(k.a, k.b, (k.h0 + k.h1) / 2 - 0.06, (k.h0 + k.h1) / 2 + 0.06, 0.11); fr(k.a - 0.1, k.b + 0.1, k.h0 - 0.1, k.h0 + 0.02, 0.62); }
     if (k.k === 'door' || k.k === 'cdoor' || k.k === 'sdoor') { const tr = (p, q, lo, hi) => k.d === 'X' ? box(p, q, k.c - 0.27, k.c + 0.27, lo, hi, mDoor, 'idoor', n, 'shell', { noedge: 1 }) : box(k.c - 0.27, k.c + 0.27, p, q, lo, hi, mDoor, 'idoor', n, 'shell', { noedge: 1 }); tr(k.a - 0.25, k.a + 0.02, 0, 7.05); tr(k.b - 0.02, k.b + 0.25, 0, 7.05); tr(k.a - 0.25, k.b + 0.25, 6.78, 7.05); }
     if (k.k === 'cdoor') { const m2 = (k.a + k.b) / 2; if (k.d === 'X') { box(k.a, m2 - 0.02, k.c - 0.06, k.c + 0.06, 0, 6.8, mDoor, 'idoor', n); box(m2 + 0.02, k.b, k.c - 0.06, k.c + 0.06, 0, 6.8, mDoor, 'idoor', n); } else { box(k.c - 0.06, k.c + 0.06, k.a, m2 - 0.02, 0, 6.8, mDoor, 'idoor', n); box(k.c - 0.06, k.c + 0.06, m2 + 0.02, k.b, 0, 6.8, mDoor, 'idoor', n); } }
-    else if (k.k === 'door') { const w = k.b - k.a; if (k.d === 'X') box(k.a, k.a + 0.12, k.c, k.c + w, 0, 6.7, mDoor, 'idoor', n); else box(k.c, k.c + w, k.a, k.a + 0.12, 0, 6.7, mDoor, 'idoor', n); }
+    else if (k.k === 'door') { // leaf drawn open at 90 degrees: hinged at a (or at b with hinge:'b'), swinging toward +c (or -c with swing:-1)
+      const w = k.b - k.a, hp = k.hinge === 'b' ? k.b - 0.12 : k.a, c0 = k.swing === -1 ? k.c - w : k.c; if (k.d === 'X') box(hp, hp + 0.12, c0, c0 + w, 0, 6.7, mDoor, 'idoor', n); else box(c0, c0 + w, hp, hp + 0.12, 0, 6.7, mDoor, 'idoor', n); }
   }
   const AOS = [];
   // the part of a tall wall above 8 ft, as one seamless mesh whose top follows the roof slope
@@ -381,7 +382,7 @@
   function runWall(d, c, pos, a, b, t, m, comp, label, extra, HW) {
     HW = HW || WALLH; { const cap = (H.wallCap || []).find(w => w.d === d && Math.abs(w.c - c) < 0.9 && a >= w.a - 0.6 && b <= w.b + 0.6); if (cap) HW = Math.min(HW, cap.h); }
     const K = H.cuts.filter(k => k.d === d && Math.abs(k.c - c) < 0.9 && k.b > a + 0.05 && k.a < b - 0.05).sort((p, q) => p.a - q.a);
-    const emitB = (p, q, lo, hi, ne) => { if (q - p < 0.03 || hi - lo < 0.03) return; if (lo === 0 && hi > 1 && comp === 'ipaint') AOS.push([d, pos, p, q, t]); if (lo === 0 && comp === 'ipaint' && hi > 1 && q - p > 0.25) { const bt = t / 2 + 0.05; if (d === 'X') box(p + 0.03, q - 0.03, pos - bt, pos + bt, 0.04, 0.36, mTrim, 'trim', 'Baseboard', 'shell', { noedge: 1 }); else box(pos - bt, pos + bt, p + 0.03, q - 0.03, 0.04, 0.36, mTrim, 'trim', 'Baseboard', 'shell', { noedge: 1 }); } const ex = ne ? Object.assign({ noedge: 1 }, extra || {}) : extra; if (d === 'X') box(p, q, pos - t / 2, pos + t / 2, lo, hi, m, comp, label, 'shell', ex); else box(pos - t / 2, pos + t / 2, p, q, lo, hi, m, comp, label, 'shell', ex); };
+    const emitB = (p, q, lo, hi, ne) => { if (q - p < 0.03 || hi - lo < 0.03) return; if (lo === 0 && hi > 1 && comp === 'ipaint' && q - p > 0.45) AOS.push([d, pos, p, q, t]);   /* no contact shading for the stub ends of a wall beside an opening: it drew a dark band across the threshold */ if (lo === 0 && comp === 'ipaint' && hi > 1 && q - p > 0.25) { const bt = t / 2 + 0.05; if (d === 'X') box(p + 0.03, q - 0.03, pos - bt, pos + bt, 0.04, 0.36, mTrim, 'trim', 'Baseboard', 'shell', { noedge: 1 }); else box(pos - bt, pos + bt, p + 0.03, q - 0.03, 0.04, 0.36, mTrim, 'trim', 'Baseboard', 'shell', { noedge: 1 }); } const ex = ne ? Object.assign({ noedge: 1 }, extra || {}) : extra; if (d === 'X') box(p, q, pos - t / 2, pos + t / 2, lo, hi, m, comp, label, 'shell', ex); else box(pos - t / 2, pos + t / 2, p, q, lo, hi, m, comp, label, 'shell', ex); };
     const solid = (a1, b1, h0, h1) => { if (b1 - a1 < 0.03 || h1 - h0 < 0.03) return; if (HW <= 9.01 || h1 <= 8) { emitB(a1, b1, h0, h1); return; }
       emitB(a1, b1, h0, 8); upperWall(d, pos, t, a1, b1, h0 < 8 ? 7.95 : h0 - 0.02, h1, h1 >= HW - 0.01, m, comp, label, extra); };   // laps 0.05 ft onto the box below (same plane, material and texels, so no seam at 8 ft); a header over an opening hangs 0.02 ft below it, clear of a ceiling at the opening height
     let cur = a;
@@ -406,10 +407,30 @@
     const floorCol = { tile: '#eaddca', carpet: '#7d6a58', concrete: '#a9a9a4' }, floorComp = { tile: 'tile', carpet: 'carpet', concrete: 'slab' };
     const mWall = mat('ipaint', '#cdd6d6', { shell: true, slot: 'walls', tex: 'paint' }), floorTex = { tile: 'tile', carpet: 'carpet', concrete: 'concrete' };
     const WREQ = [];
+    // Every finished floor is one plane at FLT. Rectangles never overlap: a later piece is cut back to what earlier ones left free
+    // (tile rooms claim first), so there are no coplanar duplicates, no steps and no bare slab between adjoining rooms.
+    const FLT = 0.04, FLR = [];
+    const freeOf = rc => { let out = [rc]; FLR.forEach(c => { out = out.reduce((acc, q) => { if (c[0] >= q[1] - 1e-4 || c[1] <= q[0] + 1e-4 || c[2] >= q[3] - 1e-4 || c[3] <= q[2] + 1e-4) { acc.push(q); return acc; }
+      const a = Math.max(q[0], c[0]), b = Math.min(q[1], c[1]); if (c[0] > q[0] + 1e-4) acc.push([q[0], c[0], q[2], q[3]]); if (c[1] < q[1] - 1e-4) acc.push([c[1], q[1], q[2], q[3]]); if (c[2] > q[2] + 1e-4) acc.push([a, b, q[2], c[2]]); if (c[3] < q[3] - 1e-4) acc.push([a, b, c[3], q[3]]); return acc; }, []); });
+      out = out.filter(q => q[1] - q[0] > 0.004 && q[3] - q[2] > 0.004).sort((p, q) => (q[1] - q[0]) * (q[3] - q[2]) - (p[1] - p[0]) * (p[3] - p[2])); out.forEach(q => FLR.push(q)); return out; };
+    const flPieces = {}; H.rooms.filter(r => r[6] === 'tile').concat(H.rooms.filter(r => r[6] !== 'tile')).forEach(r => { flPieces[r[0]] = freeOf([r[2], r[3], r[4], r[5]]); });
+    // floor under interior door and wall openings, so no bare slab shows in the thickness of the wall: the part of a strip no room already covers
+    const flDoor = []; { const rmAt = (X, Y) => H.rooms.find(q => X >= q[2] && X <= q[3] && Y >= q[4] && Y <= q[5] && q[0].indexOf('garage') !== 0) || null;
+      H.cuts.filter(k => k.h0 === 0 && /^(door|cdoor|sdoor|open)$/.test(k.k)).forEach(k => { const mid = (k.a + k.b) / 2, A = k.d === 'X' ? rmAt(mid, k.c - 0.75) : rmAt(k.c - 0.75, mid), B = k.d === 'X' ? rmAt(mid, k.c + 0.75) : rmAt(k.c + 0.75, mid);
+        const r = (A && A[6] === 'tile') ? A : (B && B[6] === 'tile') ? B : (A || B); if (r) flDoor.push([r, freeOf(k.d === 'X' ? [k.a, k.b, k.c - 0.62, k.c + 0.62] : [k.c - 0.62, k.c + 0.62, k.a, k.b])]); }); }
+    // One flat rectangle of floor. Its vertices fall on every plan line any floor rectangle uses, so neighbours share vertices exactly
+    // and no pinholes open along the joints. UVs are plan feet, so the tile grid runs through from room to room.
+    const flX = [], flY = []; FLR.forEach(q => { flX.push(q[0], q[1]); flY.push(q[2], q[3]); });
+    const flAx = (arr, a, b) => arr.filter(v => v > a + 1e-4 && v < b - 1e-4).concat([a, b]).sort((p, q) => p - q).filter((v, i, s) => !i || v - s[i - 1] > 1e-4);
+    function floorRect(q, m, comp, label, extra) { const xs = flAx(flX, q[0], q[1]), ys = flAx(flY, q[2], q[3]), nx = xs.length, P = [], U = [], N = [], I = [];
+      ys.forEach(y => xs.forEach(x => { P.push(x, FLT, -y); U.push(x, y); N.push(0, 1, 0); }));
+      for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; I.push(a, b, c, b, d, c); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(I);
+      const me = reg(new T.Mesh(g, m), comp, label, 'shell', extra); me.castShadow = false; return me; }
     H.rooms.forEach(r => {
       const [id, name, x0, x1, y0, y1, fl, ch, note] = r, area = (x1 - x0) * (y1 - y0);
       const slot = id.indexOf('garage') === 0 ? null : 'floor:' + id;
-      box(x0, x1, y0, y1, 0, 0.04, mat(floorComp[fl], floorCol[fl], { shell: true, slot: slot, tex: floorTex[fl] }), floorComp[fl], name + ' floor', 'shell', { room: id, slot: slot, area: area });
+      flPieces[id].forEach(q => floorRect(q, mat(floorComp[fl], floorCol[fl], { shell: true, slot: slot, tex: floorTex[fl] }), floorComp[fl], name + ' floor', { room: id, slot: slot, area: area }));
       if (id.indexOf('garage') !== 0) { Q.floor[id] = { fl, area }; Q.perim += 2 * (x1 - x0 + y1 - y0); Q.wallArea += 2 * (x1 - x0 + y1 - y0) * Math.min(ch, 9.5); }
       // interior walls on the four sides, skipped where the side is the exterior envelope
       const sides = [['X', y0, -1, x0, x1, (x0 + x1) / 2, y0 - 0.5], ['X', y1, 1, x0, x1, (x0 + x1) / 2, y1 + 0.5], ['Y', x0, -1, y0, y1, x0 - 0.5, (y0 + y1) / 2], ['Y', x1, 1, y0, y1, x1 + 0.5, (y0 + y1) / 2]];
@@ -441,14 +462,10 @@
         if (sg.dbl) { leaf(a, (b - a) / 2, 1.9); leaf(b, (b - a) / 2, Math.PI - 1.9); } else leaf(a, b - a, 1.75); }
       else { piece(-0.2, L + 0.2, 0, sg.h); if (sg.panel) piece(sg.panel[0], sg.panel[1], 0, 6.7, mDoor, 'idoor', sg.n, t + 0.16, {}); }
     });
-    (H.patches || []).forEach(p => prism(p.pts, 0.04, 0.08, mat(floorComp[p.fl], floorCol[p.fl], { shell: true, slot: 'floor:' + p.room, tex: floorTex[p.fl] }), floorComp[p.fl], 'Floor', 'shell', { room: p.room, slot: 'floor:' + p.room, nopick: 0 }));
+    // angled floor patches lie in the same plane as the room floors (their top-face UVs are plan feet, like the boxes) and win the depth test where they cover one
+    (H.patches || []).forEach((p, i) => prism(p.pts, 0, FLT, mat(floorComp[p.fl], floorCol[p.fl], { shell: true, slot: 'floor:' + p.room, tex: floorTex[p.fl], po: 1 + i % 2 }), floorComp[p.fl], 'Floor', 'shell', { room: p.room, slot: 'floor:' + p.room, nopick: 0 }));
     (H.patches || []).filter(p => p.ceil).forEach(p => prism(p.pts, p.ceil + 0.012, p.ceil + 0.06, mat('framing', '#f2f2ee', { shell: true, tex: 'popcorn', dbl: true }), 'framing', 'Ceiling', 'ceil', { room: p.room }));
-    // floor under interior door and wall openings, so no bare slab shows in the thickness of the wall.
-    // It sits a hair below the room floors, which win wherever they overlap it.
-    { const rmAt = (X, Y) => H.rooms.find(q => X >= q[2] && X <= q[3] && Y >= q[4] && Y <= q[5] && q[0].indexOf('garage') !== 0) || null;
-      H.cuts.filter(k => k.h0 === 0 && /^(door|cdoor|sdoor|open)$/.test(k.k)).forEach(k => { const mid = (k.a + k.b) / 2, A = k.d === 'X' ? rmAt(mid, k.c - 0.75) : rmAt(k.c - 0.75, mid), B = k.d === 'X' ? rmAt(mid, k.c + 0.75) : rmAt(k.c + 0.75, mid);
-        const r = (A && A[6] === 'tile') ? A : (B && B[6] === 'tile') ? B : (A || B); if (!r) return; const fl = r[6], sl = 'floor:' + r[0], m = mat(floorComp[fl], floorCol[fl], { shell: true, slot: sl, tex: floorTex[fl] });
-        if (k.d === 'X') box(k.a, k.b, k.c - 0.62, k.c + 0.62, 0, 0.02, m, floorComp[fl], 'Floor at the doorway', 'shell', { room: r[0], slot: sl, noedge: 1 }); else box(k.c - 0.62, k.c + 0.62, k.a, k.b, 0, 0.02, m, floorComp[fl], 'Floor at the doorway', 'shell', { room: r[0], slot: sl, noedge: 1 }); }); }
+    flDoor.forEach(([r, ps]) => { const fl = r[6], sl = 'floor:' + r[0], m = mat(floorComp[fl], floorCol[fl], { shell: true, slot: sl, tex: floorTex[fl] }); ps.forEach(q => floorRect(q, m, floorComp[fl], 'Floor at the doorway', { room: r[0], slot: sl, noedge: 1 })); });
     (H.solids || []).forEach(q => prism(q.pts, 0, q.h, mWall, 'ipaint', q.n, 'shell', { slot: 'walls' }));
     // the family room wall (X 36.9 to 37.3) and the primary bedroom wall (X 37.7 to 38.1) leave a 0.4 ft dead space that was open toward the bay: close its end
     box(37.3, 37.7, 46.1, 46.3, 0, 9.5, mWall, 'ipaint', 'Interior wall', 'shell', { slot: 'walls', noedge: 1 });
@@ -815,20 +832,53 @@
   })();
 
   // ---------- systems (estimated routes) ----------
+  const ROUTES = [];
   (function buildSystems() {
     const AT = 9.7;
-    const cold = mat('pex', '#2f7fd6'), hot = mat('pex', '#d64a3a'), M = [18.9, 19.3];
-    // The 2019 PEX re-pipe bypasses the old manifold. Routes are estimates: service to the water heater corner, then up and across the attic.
-    tube([[19.2, -28, -1.5], [19.2, -1.6, -1.5], [19.2, -1.6, 1], [19.55, -1.6, 1], [19.55, 19.6, 1], [19.55, 19.6, 6]], 0.07, cold, 'pex', 'Water service from the meter (route estimated; entry point and main shutoff not confirmed)', 'plumb');
-    tube([[19.55, 19.6, 6], [18.8, 19.6, 6], [18.8, 19.6, 5]], 0.05, cold, 'pex', 'Cold feed to the water heater', 'plumb');
-    tube([[18.2, 19.6, 5], [18.2, 19.6, 6]], 0.05, hot, 'pex', 'Hot out of the water heater', 'plumb');
-    const fx = [['Kitchen sink', 25.4, 27.5, 1.5, 3], ['Dishwasher', 27.7, 27, 0.8, 2], ['Refrigerator ice maker', 20.3, 17.8, 1, 1], ['Washer', 19.5, 25.2, 3.5, 3], ['Laundry sink', 19.5, 22.8, 1.5, 3],
-      ['Bath 3 vanity', 40.3, 29.05, 1.5, 3], ['Bath 3 toilet', 43.5, 29.05, 0.7, 1], ['Bath 3 tub', 47.15, 27, 2, 3], ['Bath 4 vanity', 19.25, 36.9, 1.5, 3], ['Bath 4 toilet', 19.25, 39.8, 0.7, 1], ['Bath 4 tub', 19.25, 43.7, 2, 3],
-      ['Primary tub bath vanity', 58.85, 32.3, 1.5, 3], ['Garden tub', 58.85, 27, 2, 3], ['Primary shower bath vanity', 52, 50.75, 1.5, 3], ['Primary shower', 58.85, 49.2, 4, 3], ['Primary toilet', 54.6, 50.75, 0.7, 1],
-      ['Hose bib, south side', 0.15, 5, 1.5, 1], ['Hose bib, north side', 58.85, 31, 1.5, 1], ['Hose bib, rear', 52, 50.75, 1.2, 1]];
-    fx.forEach((f, i) => { const o = i * 0.05;
-      if (f[4] & 1) tube([[M[0], M[1] + 0.3, 6], [M[0], M[1] + 0.3, AT + o], [f[1], M[1] + 0.3, AT + o], [f[1], f[2], AT + o], [f[1], f[2], f[3]]], 0.035, cold, 'pex', 'Cold PEX to ' + f[0] + ' (route estimated)', 'plumb');
-      if (f[4] & 2) tube([[M[0], M[1] - 0.3, 6], [M[0], M[1] - 0.3, AT + 0.3 + o], [f[1] - 0.15, M[1] - 0.3, AT + 0.3 + o], [f[1] - 0.15, f[2], AT + 0.3 + o], [f[1] - 0.15, f[2], f[3]]], 0.035, hot, 'pex', 'Hot PEX to ' + f[0] + ' (route estimated)', 'plumb'); });
+    // ---- Routing rules for the estimated pipes and wires (research/in-wall-routing.md) ----
+    // 1. Nothing runs through open room air, glass, a door or a window. 2. Long runs go through the attic, lying on the ceiling framing,
+    // so they climb over the vaulted rooms. 3. Drops come down inside interior stud walls behind the fixture; a fixture on an outside block
+    // wall is reached from the nearest interior wall through its cabinet, or in the furring space when there is no other way.
+    const PLANT = [36.6, 39.3, 18, 29.8];
+    const ceilAt = (x, y) => { let h = 0; H.rooms.forEach(r => { if (x >= r[2] - 0.6 && x <= r[3] + 0.6 && y >= r[4] - 0.6 && y <= r[5] + 0.6) h = Math.max(h, r[7]); });
+      if (x >= PLANT[0] && x <= PLANT[1] && y >= PLANT[2] && y <= PLANT[3]) h = Math.max(h, 12.5); if (!h) h = inside(x, y) ? 8 : 9; const rh = roofH(x, y); return isNaN(rh) ? h : Math.min(h, rh - 0.9); };
+    function over(a, b, off) { // attic run from a to b in plan, stepping up and down with the ceiling below
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 0.4)), pts = [];
+      for (let i = 0; i <= n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, y = a[1] + (b[1] - a[1]) * i / n, q = [x, y, ceilAt(x, y) + off], p = pts[pts.length - 1];
+        if (p && q[2] - p[2] > 0.25) pts.push([p[0], p[1], q[2]]); else if (p && p[2] - q[2] > 0.25) pts.push([q[0], q[1], p[2]]); pts.push(q); }
+      return pts; }
+    function path(nodes, off) { // a node is [x, y] for a point in the attic or [x, y, h] for an exact point
+      let out = [];
+      nodes.forEach((nd, i) => { const pv = nodes[i - 1]; if (nd.length === 2 && pv && pv.length === 2) out = out.concat(over(pv, nd, off).slice(1)); else out.push(nd.length === 2 ? [nd[0], nd[1], ceilAt(nd[0], nd[1]) + off] : nd); });
+      return out.filter((q, i) => { const p = out[i - 1], n = out[i + 1]; if (!p || !n) return true; const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [n[0] - q[0], n[1] - q[1], n[2] - q[2]], lu = Math.hypot(u[0], u[1], u[2]), lv = Math.hypot(v[0], v[1], v[2]); return lu < 1e-6 || lv < 1e-6 ? lu > 1e-6 : (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / lu / lv < 0.9995; }); }
+    function run(nodes, off, r, m, comp, label, grp) { const pts = path(nodes, off); ROUTES.push({ l: label, g: grp, p: pts }); tube(pts, r, m, comp, label, grp); }
+    const cold = mat('pex', '#2f7fd6'), hot = mat('pex', '#d64a3a'), WX = 19.9, WB = 19.75, NW = 58.97, RW = 50.97;
+    const pipe = (nodes, m, r, label) => run(nodes, m === hot ? 0.42 : 0.28, r, m, 'pex', label, 'plumb');
+    // The 2019 re-pipe: tie in where the old slab main came up at the abandoned manifold, go up that wall, then trunks across the attic.
+    pipe([[WX, -28, -1.5], [WX, 14.5, -1.5], [WX, 14.5]], cold, 0.07, 'Water service under the slab to the old manifold riser, then up inside the wall to the attic (route estimated; main shutoff not located)');
+    pipe([[WX, 14.5], [19.3, 14.5], [19.3, 44]], cold, 0.05, 'Cold trunk in the attic over the south wing (estimated)');
+    pipe([[19.3, 29.7], [58.3, 29.7], [58.3, 46.4]], cold, 0.05, 'Cold trunk in the attic to the north wing, over the vaulted family room (estimated)');
+    pipe([[19.3, 19.85], [WX, 19.85], [WX, 19.85, 5.7], [18.8, 19.6, 5.7], [18.8, 19.6, 5]], cold, 0.05, 'Cold feed to the water heater');
+    pipe([[18.2, 19.6, 5], [18.2, 19.6, 5.7], [WX, 19.35, 5.7], [WX, 19.35], [19.55, 19.35], [19.55, 44]], hot, 0.05, 'Hot from the water heater, up the wall and along the attic over the south wing (estimated)');
+    pipe([[19.55, 29.95], [58.05, 29.95], [58.05, 46.65]], hot, 0.05, 'Hot trunk in the attic to the north wing (estimated)');
+    pipe([[WX, 14.5], [0.5, 14.5], [0.5, 5], [-0.03, 5], [-0.03, 5, 1.5], [-0.9, 5, 1.5]], cold, 0.035, 'Cold PEX to the south hose bib, down the garage wall (route estimated)');
+    // each fixture: name, cold route, hot route (or null). Routes start at a trunk, cross the attic to the wall, then drop inside it.
+    const sw = (n, y, h, wx, sx, hotToo) => [n, [[19.3, y], [wx, y], [wx, y, h], [sx, y, h]], hotToo ? [[19.55, y + 0.2], [wx, y + 0.2], [wx, y + 0.2, h], [sx, y + 0.2, h]] : null];
+    const b3 = (n, x, h, hotToo) => [n, [[x, 29.7], [x, 29.7, h], [x, 29.3, h]], hotToo ? [[x + 0.2, 29.95], [x + 0.2, 29.95, h], [x + 0.2, 29.3, h]] : null];
+    [sw('the refrigerator ice maker', 17.9, 1.2, WX, 20.25), sw('the laundry sink', 22.8, 1.6, WX, 19.55, 1), sw('the washer box', 25.2, 3.5, WX, 19.62, 1),
+      ['the kitchen sink, down the laundry wall and through the base cabinets', [[19.3, 28.2], [WX, 28.2], [WX, 28.2, 0.5], [25.3, 28.2, 0.5], [25.3, 28.2, 1.6]], [[19.55, 28.37], [WX, 28.37], [WX, 28.37, 0.5], [25.5, 28.37, 0.5], [25.5, 28.37, 1.6]]],
+      ['the dishwasher, through the base cabinets', null, [[25.5, 28.37, 0.5], [27.7, 28.37, 0.5], [27.7, 26.7, 0.5]]],
+      sw('the Bath 4 vanity', 36.9, 1.6, WB, 19.35, 1), sw('the Bath 4 toilet', 39.8, 0.7, WB, 19.35), sw('the Bath 4 tub and shower valve', 43.7, 3, WB, 19.45, 1),
+      b3('the Bath 3 vanity', 40.3, 1.6, 1), b3('the Bath 3 toilet', 43.5, 0.7), b3('the Bath 3 tub and shower valve', 45.9, 3.5, 1),
+      ['the toilet room off the tub bath (fixture position not confirmed)', [[49, 29.7], [49, 29.45], [49, 29.45, 0.7]], null],
+      ['the primary tub bath vanity, down the closet wall and behind the cabinet', [[58.3, 34.7], [58.3, 34.7, 0.6], [NW, 34.7, 0.6], [NW, 32.3, 0.6], [NW, 32.3, 1.6]], [[58.05, 34.7], [58.05, 34.7, 0.8], [NW, 34.7, 0.8], [NW, 32.6, 0.8], [NW, 32.6, 1.6]]],
+      ['the garden tub filler, along the wall and under the tub deck', [[NW, 32.3, 0.6], [NW, 29.4, 0.6], [58.3, 29.3, 0.6], [58.3, 29.3, 1.9]], [[NW, 32.6, 0.8], [NW, 29.2, 0.8], [58.05, 29.1, 0.8], [58.05, 29.1, 1.9]]],
+      ['the north hose bib, through the block wall', [[NW, 31, 0.6], [NW, 31, 1.5], [59.9, 31, 1.5]], null],
+      ['the primary shower valve, in the wall beside the windows', [[58.3, 46.4], [58.3, 46.4, 4]], [[58.05, 46.4], [58.05, 46.4, 4]]],
+      ['the primary toilet, down the rear wall in the furring space (least certain)', [[58.3, 46.4], [54.6, 46.4], [54.6, RW], [54.6, RW, 0.7]], null],
+      ['the primary shower bath vanity, down the rear wall in the furring space (least certain)', [[54.6, 46.4], [52, 46.4], [52, RW], [52, RW, 1.6]], [[58.05, 46.65], [52.2, 46.65], [52.2, RW], [52.2, RW, 1.6]]],
+      ['the rear hose bib, through the block wall', [[52, RW, 1.2], [52, 51.9, 1.2]], null]
+    ].forEach(f => { if (f[1]) pipe(f[1], cold, 0.035, 'Cold PEX to ' + f[0] + ' (route estimated)'); if (f[2]) pipe(f[2], hot, 0.035, 'Hot PEX to ' + f[0] + ' (route estimated)'); });
     const dw = mat('dwv', '#6d5a8c'), vt = mat('dwv', '#a99bc4'), D = -1.3;
     tube([[34.3, 31.5, D], [34.3, -3, D]], 0.19, dw, 'dwv', 'Main building drain under the slab (route estimated)', 'drain');
     tube([[34.3, -3, D], [34.3, -30, D - 1]], 0.19, dw, 'dwv', 'Sewer lateral to the street (owner maintained; route estimated)', 'drain');
@@ -837,13 +887,20 @@
     tube([[18.4, 43.7, D], [18.4, 31.5, D], [34.3, 31.5, D]], 0.15, dw, 'dwv', 'South branch: Bath 4, laundry, kitchen (estimated)', 'drain');
     [[24.7, 27.5, 1.4, 24.7, 31.5], [18.4, 22.8, 3, 18.4, 31.5], [18.7, 27.6, 1.4, 18.4, 31.5], [40.3, 28.3, 1.4, 40.3, 27.3], [43.5, 28.3, 0, 43.5, 27.3], [45.9, 27, 0, 45.9, 27.3], [18.4, 36.9, 1.4, 18.4, 36.9], [18.5, 39.8, 0, 18.4, 39.8], [18.2, 43.7, 0, 18.4, 43.7],
       [58, 32.3, 1.4, 57, 32.3], [56.6, 27, 0, 57, 27.3], [52, 50, 1.4, 57, 49.5], [57.2, 49.2, 0, 57, 49.2], [54.6, 50, 0, 57, 49.5]].forEach(q => tube([[q[0], q[1], q[2]], [q[0], q[1], D], [q[3], q[1], D], [q[3], q[4], D]], 0.09, dw, 'dwv', 'Fixture drain (estimated)', 'drain'));
-    [[19.3, 41, 'Bath 4'], [19.6, 25, 'Laundry'], [20.2, 27.5, 'Kitchen'], [44.2, 29.15, 'Bath 3'], [58.9, 29.8, 'Primary tub bath'], [55.5, 50.85, 'Primary shower bath']].forEach(v => tube([[v[0], v[1], D], [v[0], v[1], roofH(v[0], v[1]) + 1]], 0.07, vt, 'dwv', 'Vent stack through the roof: ' + v[2] + ' (estimated)', 'drain'));
-    const sv = mat('service', '#e0a019'), br = mat('wire', '#f0cf3a'), Pn = [7.7, 16.95];
+    [[19.75, 41, 'Bath 4'], [20, 24.6, 'Laundry'], [20, 27.7, 'Kitchen'], [44.2, 29.45, 'Bath 3'], [58.6, 34.7, 'Primary tub bath'], [55.3, 51.25, 'Primary shower bath']].forEach(v => tube([[v[0], v[1], D], [v[0], v[1], roofH(v[0], v[1]) + 1]], 0.07, vt, 'dwv', 'Vent stack through the roof: ' + v[2] + ' (estimated)', 'drain'));
+    const sv = mat('service', '#e0a019'), br = mat('wire', '#f0cf3a'), PY = 17.35, FW = -0.02, BW = 46.27;
     tube([[-6, -26, -2], [-2, -26, -2], [-2, 9.7, -2], [-1.05, 9.7, -2], [-1.05, 9.7, 4]], 0.08, sv, 'service', 'Underground service lateral to the meter (route estimated)', 'elec');
-    tube([[-0.8, 9.7, 5.4], [0.4, 9.7, 5.4], [0.4, 9.7, 9.5], [7.7, 9.7, 9.5], [7.7, 16.95, 9.5], [7.7, 16.95, 6.3]], 0.08, sv, 'service', 'Service feeder from the meter to the panel (route estimated)', 'elec');
-    [['Range, 240 V', 20.3, 22.6, 0.6], ['Air handler and heat strips', 11.7, 16.6, 6.6], ['Water heater', 18.5, 20.6, 5], ['Dryer, 240 V', 19.5, 27.6, 3], ['A/C condenser', 3.5, 46.6, 3], ['Pool equipment', 9.5, 46.6, 3], ['Kitchen counter outlets (GFCI)', 24.5, 28.9, 3.9], ['Refrigerator', 20.3, 16.8, 1.2],
-      ['Dining and living outlets', 48, 0.2, 1.2], ['Bedroom 2', 48, 23.7, 1.2], ['Primary bedroom', 45, 46.1, 1.2], ['Primary baths (GFCI)', 58.8, 31, 3.6], ['Bedroom 3', 6, 32.1, 1.2], ['Bedroom 4', 6, 46.1, 1.2], ['Bath 3 (GFCI)', 39.6, 29, 3.6], ['Bath 4 (GFCI)', 19.2, 36, 3.6],
-      ['Family room fan and lights', 28.5, 38, 12.2], ['Lanai fans', 32, 51.5, 9], ['Garage opener', 10, 7.6, 8.7]].forEach((c, i) => { const o = 10 + i * 0.04, px = Pn[0] + (i % 5) * 0.15 - 0.3; tube([[px, Pn[1], 6.3], [px, Pn[1], o], [px, c[2], o], [c[1], c[2], o], [c[1], c[2], c[3]]], 0.028, br, 'wire', 'Branch circuit: ' + c[0] + ' (representative route)', 'elec'); });
+    run([[-0.8, 9.7, 5.4], [-0.03, 9.7, 5.4], [-0.03, 9.7], [7.7, 9.7], [7.7, PY], [7.7, PY, 6.3]], 0.6, 0.08, sv, 'service', 'Service feeder from the meter, up the wall, over the garage ceiling and down to the panel (route estimated)', 'elec');
+    // Branch circuits leave the top of the panel inside the garage back wall, cross the attic, and drop inside a wall beside the first box.
+    [['Range, 240 V', [['p', 22.3], [20, 22.3], [20, 22.3, 0.6]]], ['Air handler and heat strips', [[11.7, PY], [11.7, PY, 6.9], [11.7, 17.1, 6.9]]], ['Water heater', [['p', 21.1], [18.5, 21.1], [18.5, 21.1, 5.2], [18.5, 20.5, 5.2]]],
+      ['Dryer, 240 V', [['p', 27.2], [20, 27.2], [20, 27.2, 3], [19.62, 27.2, 3]]], ['A/C condenser, to the disconnect outside', [[3.5, PY], [3.5, BW], [3.5, BW, 4], [3.5, 47.3, 4]]],
+      ['Pool equipment, in conduit down the outside wall (1996 work, never inspected)', [[12.4, PY], [12.4, BW], [12.4, 47.25, 8.3], [12.4, 47.25, 3.5]]],
+      ['Kitchen counter outlets (GFCI), through the half wall behind the sink', [['p', 28.75], [20, 28.75], [20, 28.75, 3.3], [24.5, 28.75, 3.3]]], ['Refrigerator', [['p', 16.9], [20, 16.9], [20, 16.9, 3], [20.2, 16.9, 3]]],
+      ['Dining and living outlets, below the front window sill', [['p', 12.8], [53.5, 12.8], [53.5, FW], [53.5, FW, 1.2], [45, FW, 1.2]]], ['Bedroom 2', [['p', 13.05], [48, 13.05], [48, 24.25], [48, 24.25, 1.2]]],
+      ['Primary bedroom', [['p', 31.2], [48.5, 31.2], [48.5, BW], [48.5, BW, 1.2]]], ['Primary baths (GFCI)', [['p', 31.45], [NW, 31.45], [NW, 31.45, 3.6]]], ['Bedroom 3', [[6, PY], [6, 32.45], [6, 32.45, 1.2]]], ['Bedroom 4', [[4.8, PY], [4.8, BW], [4.8, BW, 1.2]]],
+      ['Bath 3 (GFCI)', [['p', 30.95], [39.6, 30.95], [39.6, 29.5], [39.6, 29.5, 3.6]]], ['Bath 4 (GFCI)', [['p', 36], [WB, 36], [WB, 36, 3.6]]],
+      ['Family room fan and lights', [['p', 38], [28.5, 38], [28.5, 38, ceilAt(28.5, 38)]]], ['Lanai fans', [['p', 45.4], [32, 45.4], [32, 51.5], [32, 51.5, 9.06]]], ['Garage opener', [['p', 7.6], [10, 7.6], [10, 7.6, 8.75]]]
+    ].forEach((c, i) => { const px = 7 + (i % 7) * 0.2; run([[px, PY, 6.3], [px, PY]].concat(c[1].map(n => n[0] === 'p' ? [px, n[1]] : n)), 0.5 + i * 0.03, 0.028, br, 'wire', 'Branch circuit: ' + c[0] + ' (representative route)', 'elec'); });
     const dm = mat('duct', '#b9bec2'), fxm = mat('duct', '#d9dde0'), rt = mat('duct', '#8fa3b5');
     box(10.9, 12.5, 15.2, 16.8, 6.6, 11.2, dm, 'duct', 'Supply plenum rising into the attic', 'hvac');
     box(11, 12.6, 15.2, 29.3, 11.2, 12.2, dm, 'duct', 'Supply trunk (ductboard, route estimated)', 'hvac');
@@ -944,7 +1001,7 @@
     G.ceil.visible = walk; edgeLines.forEach(l => { l.visible = !walk; });
     cam.near = walk ? 0.3 : 1.5; cam.updateProjectionMatrix();
     walkAmb.intensity = walk ? 0.1 : 0; walkL.visible = walk; hemi.intensity = walk ? 0.24 : 0.5; renderer.toneMappingExposure = walk ? 0.7 : 0.78; if (dome) dome.visible = st.view !== 'plan'; if (walk) aimLights();
-    mats.forEach(e => { e.m.envMapIntensity = e.env * (walk ? (e.envW || 0.3) : 1); e.m.polygonOffset = !walk && e.op >= 1; });
+    mats.forEach(e => { e.m.envMapIntensity = e.env * (walk ? (e.envW || 0.3) : 1); e.m.polygonOffset = e.op >= 1 && (!walk || !!e.po); });
     Object.keys(st.sys).forEach(k => { G[k].visible = st.sys[k]; });
     renderer.shadowMap.needsUpdate = true; touch(); emit('change');
   }
@@ -1089,7 +1146,7 @@
     meshes.forEach(o => { if (!o.isMesh) return; const m = new T.Mesh(o.geometry, grp === selGrp ? hlMat : hvMat); o.updateWorldMatrix(true, false); m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); m.renderOrder = 10; grp.add(m); });
     touch();
   }
-  function sameThing(o) { const u = o.userData; if (u.room && u.slot) return [o]; return picks.filter(p => p.userData.c === u.c && p.userData.l === u.l); }
+  function sameThing(o) { const u = o.userData; if (u.room && u.slot) return picks.filter(p => p.userData.room === u.room && p.userData.slot === u.slot && p.userData.l === u.l); return picks.filter(p => p.userData.c === u.c && p.userData.l === u.l); }
   function meshesOf(comp) { return picks.filter(p => p.userData.c === comp && !p.userData.nopick); }
   function select(o, opts) {
     if (!o) { st.sel = null; setHL(selGrp, []); emit('select', null); return; }
@@ -1190,6 +1247,6 @@
     if (!d) { doorChip.style.display = 'none'; return; } doorChip.textContent = d.open ? 'Close door' : 'Open door'; const b = doorBox(d), c = b.getCenter(new T.Vector3()); d.p = new T.Vector3(c.x, c.y + 0.6, c.z); touch(); }
   doorChip.addEventListener('click', e => { e.stopPropagation(); if (chipDoor) toggleDoor(chipDoor.id); });
   on('select', doorChipUpdate);
-  window.TW = { doors, setDoor, toggleDoor, st, H, Q, NOW, STAT, info, swapFor, on, setView, setWalls, setSys, solo, VIEWS, moveTo, fit, select, selectComp, focusRoom, meshesOf, anchorOf, setPins, setAsOf, setSwaps, setHeat, walkCmd, walkTo, walkPose, roomAt, W, touch, ym, ymStr, ymNice, sceneBg,
+  window.TW = { routes: ROUTES, doors, setDoor, toggleDoor, st, H, Q, NOW, STAT, info, swapFor, on, setView, setWalls, setSys, solo, VIEWS, moveTo, fit, select, selectComp, focusRoom, meshesOf, anchorOf, setPins, setAsOf, setSwaps, setHeat, walkCmd, walkTo, walkPose, roomAt, W, touch, ym, ymStr, ymNice, sceneBg,
     focusPoint: (at, r) => { if (st.view === 'walk') setView('3d'); moveTo({ t: W(at[0], at[2], at[1]), r: r || 30, ph: 1.0 }); } };
 })();
