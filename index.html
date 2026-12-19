@@ -35,12 +35,14 @@ button,select,input{font:inherit;color:inherit} button{cursor:pointer} [hidden]{
 #results{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px;display:grid}
 #results button{border:0;background:none;text-align:left;padding:7px 8px;border-radius:4px;display:grid;grid-template-columns:78px 1fr;gap:8px} #results button:hover{background:var(--chip)}
 #results small{font:500 11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
+#timechip{display:none} #timechip.off{border-color:var(--accent);color:var(--accent)}
 #savestate{margin-left:auto;font:400 11.5px var(--mono);color:var(--muted)}
 </style>
 <header class="top">
-  <h1>514 Key Ct<small>Built 1995 · 2,455 sq ft · offer signed Dec 17, 2026</small></h1>
+  <h1>514 Key Ct<small>Built 1995 · 2,455 sq ft · Orlando, FL</small></h1>
   <div class="seg" role="group" aria-label="Mode"><button data-mode="buy" aria-pressed="true">Buying</button><button data-mode="own" aria-pressed="false">Owning</button></div>
   <div id="search"><input id="q" type="search" placeholder="Search the house: roof, water shutoff, 2018…  ( / )" aria-label="Search the house" autocomplete="off"><div id="results" role="listbox" hidden></div></div>
+  <button class="mini" id="timechip" aria-expanded="false" aria-controls="timebar" title="Move the model and all ages to another date"></button>
   <span id="savestate"></span>
 </header>
 
@@ -105,6 +107,7 @@ h2{font:600 22px/1.15 var(--disp);margin:2px 0 4px} h3{font:600 15px var(--disp)
 #bar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;align-items:center;z-index:6;pointer-events:none} #bar>*{pointer-events:auto}
 #bar .seg,#bar .tb{background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.16)} .tb{border:1px solid var(--line);border-radius:6px;padding:6px 12px;font-weight:500;min-height:34px} #bar .tb[aria-pressed="true"],.tb[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 .lab{font:500 10.5px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:0 8px 0 10px;display:grid;place-items:center;border-right:1px solid var(--line)}
+#mbar{display:none} #cardclose .bk{display:none}
 #syspop{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);width:min(320px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:10px;display:grid;gap:4px;z-index:7}
 #syspop p{margin:0 0 4px;font-size:12.5px;color:var(--muted)} #syspop button{border:1px solid var(--line);background:var(--paper);border-radius:5px;padding:6px 9px;text-align:left;display:flex;align-items:center;gap:8px}
 #syspop button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)} #syspop i,#legend i{width:16px;height:5px;border-radius:3px;flex:0 0 auto}
@@ -131,7 +134,7 @@ h2{font:600 22px/1.15 var(--disp);margin:2px 0 4px} h3{font:600 15px var(--disp)
   <div id="heatkey" hidden><span><i style="background:#3d8f6a"></i>Within expected life</span><span><i style="background:#b98a12"></i>Nearing replacement age</span><span><i style="background:#cf6a1c"></i>In its replacement window</span><span><i style="background:#bf3b30"></i>Past typical life</span><span><i style="background:#7d8a92"></i>Age unknown</span></div>
   <p id="hint"></p>
   <div id="pip" hidden><b id="piproom"></b><button id="pipbtn" aria-label="Enlarge this video still"><img id="pipimg" alt=""></button><p id="pipcap"></p><div class="pipnav"><button class="mini" data-pip="-1" aria-label="Previous still">‹</button><span id="pipn"></span><button class="mini" data-pip="1" aria-label="Next still">›</button></div></div>
-  <div id="legend" hidden><span><i style="background:#2f7fd6"></i>Cold water</span><span><i style="background:#d64a3a"></i>Hot water</span><span><i style="background:#6d5a8c"></i>Drains and vents</span><span><i style="background:#f0cf3a"></i>Wiring</span><span><i style="background:#b9bec2"></i>Ducts</span><span><i style="background:#1f9d8f"></i>Pool lines</span><span><i style="background:#c9722b"></i>Chimney parts</span><em>Routes are estimates, not surveyed.</em></div>
+  <div id="legend" hidden><span data-k="plumb"><i style="background:#2f7fd6"></i>Cold water</span><span data-k="plumb"><i style="background:#d64a3a"></i>Hot water</span><span data-k="drain"><i style="background:#6d5a8c"></i>Drains and vents</span><span data-k="elec"><i style="background:#f0cf3a"></i>Wiring</span><span data-k="hvac"><i style="background:#b9bec2"></i>Ducts</span><span data-k="poolp"><i style="background:#1f9d8f"></i>Pool lines</span><span data-k="fire"><i style="background:#c9722b"></i>Chimney parts</span><em>Routes are estimates, not surveyed.</em></div>
   <div id="walkui" hidden>
     <canvas id="minimap" width="150" height="150" aria-label="Map: click to jump"></canvas>
     <div class="pad"><button class="tb" data-walk="left" aria-label="Turn left">↶</button><button class="tb" data-walk="fwd" aria-label="Step forward">▲</button><button class="tb" data-walk="right" aria-label="Turn right">↷</button><button class="tb w" data-walk="turn">Turn around</button></div>
@@ -147,13 +150,14 @@ h2{font:600 22px/1.15 var(--disp);margin:2px 0 4px} h3{font:600 15px var(--disp)
     <button data-sysk="poolp"><i style="background:#1f9d8f"></i>Pool and gas lines</button>
     <button id="b-heat" aria-pressed="false">Color everything by remaining life</button>
   </div>
+  <div id="mbar"><button class="tb" id="sizebtn" aria-pressed="false">Bigger</button><button class="tb" id="viewbtn" aria-expanded="false" aria-controls="bar">View</button></div>
   <div id="bar">
     <div class="seg" role="group" aria-label="View"><span class="lab">View</span><button data-view="3d" aria-pressed="true">3D</button><button data-view="plan" aria-pressed="false">Floor plan</button><button data-view="walk" aria-pressed="false">Walk</button></div>
     <div class="seg" role="group" aria-label="Walls"><span class="lab">Walls</span><button data-walls="solid" aria-pressed="true">Solid</button><button data-walls="open" aria-pressed="false">Roof off</button><button data-walls="cut" aria-pressed="false">Cutaway</button><button data-walls="ghost" aria-pressed="false">See-through</button></div>
     <button class="tb" id="sysbtn" aria-pressed="false">Inside the walls</button>
     <button class="tb" id="b-home" title="Reset the view (H)">Reset</button>
   </div>
-  <div id="card" hidden><button id="cardclose" aria-label="Close details">×</button><div id="cardbody"></div></div>
+  <div id="card" hidden><button id="cardclose" aria-label="Close details"><span class="x">×</span><span class="bk">‹ Back to the list</span></button><div id="cardbody"></div></div>
 </section>
 </main>
 
@@ -161,12 +165,35 @@ h2{font:600 22px/1.15 var(--disp);margin:2px 0 4px} h3{font:600 15px var(--disp)
 footer{display:grid;grid-template-columns:auto minmax(120px,1fr) auto auto;gap:6px 14px;align-items:center;padding:7px 16px;border-top:1px solid var(--line);background:var(--panel)}
 #datelabel{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;font-size:12.5px;color:var(--muted)} #datelabel strong{font:600 16px var(--disp);color:var(--ink);min-width:74px} #datelabel .fut{color:var(--accent);font:400 11px var(--mono)}
 #date{width:100%;accent-color:var(--accent)} footer input[type=month]{background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:4px 6px}
-@media (max-width:900px){body{overflow:auto;height:auto;grid-template-rows:auto auto auto}main{grid-template-columns:1fr}#stage{height:64vh;order:-1}aside{border-right:0;border-top:1px solid var(--line)}#pane{overflow:visible}
-  #card{left:0;right:0;top:auto;bottom:0;width:auto;max-height:62%;border-radius:12px 12px 0 0}#bar{bottom:8px;gap:5px}#bar .lab{display:none}.seg button,.tb{padding:6px 9px}footer{grid-template-columns:1fr auto;position:sticky;bottom:0;z-index:20}#datelabel,#date{grid-column:1/-1}#hint{display:none}#savestate{display:none}#pip{width:150px;top:8px;left:8px}#pipcap{display:none}}
+@media (max-width:900px){
+  /* phone: nothing scrolls but the panel. Header, model on top, answers underneath, time bar on request. */
+  body{height:100dvh;overflow:hidden}
+  .top{padding:6px 8px;gap:6px;flex-wrap:nowrap;position:relative} .top h1{font-size:15px;white-space:nowrap} .top h1 small,#savestate{display:none}
+  .top .seg button{padding:5px 7px;min-height:34px;font-size:13.5px} #search{flex:1 1 0;min-width:70px} #q{padding:7px 8px;min-height:34px} #search:focus-within{position:absolute;left:8px;right:8px;z-index:31} #results{position:fixed;left:8px;right:8px;top:50px}
+  #timechip{display:inline-block;min-height:34px;padding:5px 6px;font:500 11.5px var(--mono);white-space:nowrap}
+  main{grid-template-columns:1fr;grid-template-rows:36dvh minmax(0,1fr)} body.bigstage main{grid-template-rows:64dvh minmax(0,1fr)}
+  #stage{order:-1} aside{border-right:0;border-top:1px solid var(--line);position:relative}
+  #secnav{padding:0 30px 0 6px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);scrollbar-width:none} #secnav button{padding:11px 9px 9px}
+  #pane{padding:10px 12px 28px} .verdict{font-size:14px;margin:0 0 10px} .tile{padding:7px 10px} .tile b{font-size:21px} .tile small{font-size:11.5px;line-height:1.3}
+  .row{padding:11px 4px} .mini,.more,.chip,.chipbtn{min-height:36px}
+  footer{display:none;grid-template-columns:1fr auto;padding:6px 12px} body.timeopen footer{display:grid} #datelabel,#date{grid-column:1/-1}
+  /* details open under the model, so the model keeps showing where the thing is */
+  #card{position:absolute;inset:0;width:auto;max-height:none;border:0;border-radius:0;box-shadow:none;grid-template-rows:auto minmax(0,1fr)}
+  #cardclose{position:static;width:auto;height:auto;min-height:36px;border-radius:5px;margin:8px 12px 0;padding:5px 12px;justify-self:start;font-size:13px;font-weight:500} #cardclose .x{display:none} #cardclose .bk{display:inline}
+  #cardbody{padding:8px 12px 24px} #card h3,.crumb{margin-right:0!important}
+  /* model controls fold into one button so pins and the house stay visible */
+  #mbar{position:absolute;right:8px;bottom:8px;display:flex;gap:6px;z-index:6} #mbar .tb{background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.16);padding:6px 10px;font-size:13px}
+  #bar{display:none;left:8px;right:8px;bottom:50px;gap:5px} #stage.baropen #bar{display:flex} #bar .lab{display:none} .seg button,.tb{padding:6px 9px}
+  #syspop{bottom:8px;max-height:calc(100% - 16px);overflow:auto;grid-template-columns:1fr 1fr;width:calc(100% - 16px)} #syspop p,#syspop #b-heat{grid-column:1/-1} #syspop button{padding:6px 7px;font-size:13px}
+  #legend,#heatkey{left:8px;right:8px;top:8px;bottom:auto;max-width:none;display:flex;flex-wrap:wrap;gap:1px 10px;padding:4px 7px;font-size:10.5px} #legend em{margin:0}
+  .rl b{font-size:11px} .rl i{display:none} #stage.focus #labels,#stage.haspins #labels{display:none}
+  #hint{display:none} #walkui{right:8px;bottom:50px} #minimap{width:92px;height:92px} .pad{grid-template-columns:repeat(3,38px)} .pad .tb{height:38px}
+  #pip{width:132px;top:8px;left:8px;padding:5px} #pipcap{display:none}
+}
 table.specs{width:100%;border-collapse:collapse;font-size:12.5px;margin:4px 0 6px}table.specs th{text-align:left;font-weight:600;vertical-align:top;padding:4px 8px 4px 0;width:30%;color:inherit}table.specs td{vertical-align:top;padding:4px 6px 4px 0;border:0}table.specs tr+tr th,table.specs tr+tr td{border-top:1px solid rgba(127,127,127,.22)}.sb{display:inline-block;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:9px;border:1px solid currentColor;white-space:nowrap}.sb.seen{color:#1f6f4a}.sb.record{color:#2b5f9e}.sb.guess{color:#a2590c;border-style:dashed}.specnote{font-size:11.5px;opacity:.75;margin:0 0 8px}
 </style>
 <div id="lightbox" hidden><button id="lbclose" aria-label="Close">×</button><img id="lbimg" alt=""><p id="lbcap"></p></div>
-<footer>
+<footer id="timebar">
   <div id="datelabel"></div>
   <input type="range" id="date" min="0" max="623" step="1" aria-label="Move through time, 1994 to 2045">
   <input type="month" id="month" min="1994-01" max="2045-12" aria-label="Jump to a month">
