@@ -314,7 +314,7 @@ def street():
     L = [outline(d) for d, z in prof]; n = len(L[0]); V = [(*L[k][i], prof[k][1]) for i in range(n) for k in range(8)]
     F = [(i * 8 + k, i * 8 + k + 1, (i + 1) * 8 + k + 1, (i + 1) * 8 + k) for i in range(n - 1) for k in range(7)]
     b = len(V); V += [(XS + 24 + d, y, z) for y in (YS, YN) for d, z in prof]; F += [(b + k, b + k + 1, b + 8 + k + 1, b + 8 + k) for k in range(7)]
-    o = K.mesh('curb', V, F, 'driveway', smooth=True); flip(o); T(o, None, 'Rolled concrete curb, Key Ct')
+    o = K.mesh('curb', V, F, 'driveway', smooth=True); flip(o); T(o, None, 'Rolled concrete curb, Key Ct (shape approximate)')
     st = [(2.0, -1.255), (3.5, -1.19), (5.05, -1.16)]; L = [outline(d) for d, z in st]; V = [(*L[k][i], st[k][1]) for i in range(n) for k in range(3)]; F = [(i * 3 + k, i * 3 + k + 1, (i + 1) * 3 + k + 1, (i + 1) * 3 + k) for i in range(n - 1) for k in range(2)]
     b = len(V); V += [(XS + 24 + d, y, z) for y in (YS, YN) for d, z in ((2, -1.25), (9.1, -1.06))]; F.append((b, b + 1, b + 3, b + 2))
     o = K.mesh('verge', V, F, 'lawn', smooth=True); flip(o); T(o, None, 'Grass verge')
@@ -324,7 +324,7 @@ def street():
     for t in r[2]:
         c = [sum(vs[i][j] for i in t) / 3 for j in (0, 1)]
         if inp(*c, out): F.append(tuple(t))
-    o = K.mesh('asphalt', [(*v, zg0(*v) if road_d(*v) < -.05 else -1.70) for v in vs], F, 'asphalt', smooth=True); flip(o); T(o, None, 'Key Ct cul-de-sac')
+    o = K.mesh('asphalt', [(*v, zg0(*v) if road_d(*v) < -.05 else -1.70) for v in vs], F, 'asphalt', smooth=True); flip(o); T(o, None, 'Key Ct cul-de-sac (shape approximate)')
 def flip(o):
     """Ground sheets always face up."""
     bm = bmesh.new(); bm.from_mesh(o.data); bm.normal_update()

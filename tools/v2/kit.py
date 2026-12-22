@@ -15,6 +15,9 @@ def _house():
 H = _house()
 ROOMS = {r[0]: dict(id=r[0], name=r[1], x0=r[2], x1=r[3], y0=r[4], y1=r[5], floor=r[6], ch=r[7], note=r[8]) for r in H['rooms']}
 ENV, CUTS, SEGS = H['envelope'], H['cuts'], H['segs']
+# data.js draws the family room sliders 8 ft high; kitchen3.jpg and rear.jpg show a standard door of about 6.7 to 6.8 ft (Seen, scaled).
+for _c in CUTS:
+    if _c['k'] == 'slider': _c['h1'] = 6.8
 
 # ---------- roof (same surface as v1) ----------
 PITCH = 5 / 12

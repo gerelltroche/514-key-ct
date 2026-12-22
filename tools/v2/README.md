@@ -32,3 +32,5 @@ Check a view: `python3 tools/v2/bake.py verify --eye X,Y,h --at X,Y,h --light sk
 - Materials are plain diffuse stand-ins with the average texture colour. Glass, screens, water, sheers and lamp shades let part of the light through (`THROUGH`). Sun and sky come from `lighting()` in `shot.py`. Emissive materials do not light the bake; use `area_light`.
 - `wall_tops` (section caps) get no lightmap and do not shadow the bake. Sky portals were tried and removed: no less noise, twice the time.
 - `valid` is a short AO bake that finds texels buried in other geometry. They are filled from their neighbours before denoising (OIDN lightmap filter), so they do not bleed.
+- Thin charts (trim, frames, mantels) are smoothed in the real world instead: each texel averages its nearest neighbours in the same plane facing the same way, across chart borders (`narrow()`).
+- Peak memory: about 3 GB while baking the 3072 atlas, 1.7 GB for a draft encode. Final bake: estimated 70 to 85 minutes on two free cores.

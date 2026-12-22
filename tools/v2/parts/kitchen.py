@@ -240,7 +240,7 @@ def build(K):
         g.lathe(HW, (0, 0, .017), (0, 0, 1), [(.011, 0), (.009, .003)], 8) if not gfci else None
     g = G(K); o = 1 / math.sqrt(2); inn = .052
     outlet(g, face(29.2 - inn * o + .0, 28.4 - inn * o, 1, -1), .75, 3.335, True); outlet(g, face(32.1 - inn, 0, 0, -1), -24.55, 3.335, True); outlet(g, face(20.128, 0, 0, 1), 27.9, 3.95, gfci=True)
-    g.done('kitchen_outlets', 'wire', 'Kitchen outlets', room=room)
+    g.done('kitchen_outlets', 'wire', 'Kitchen outlets (positions approximate)', room=room)
     g = G(K); outlet(g, face(20.128, 0, 0, 1), 20.25, 3.95, gfci=True); g.done('kitchen_outlet_left', 'wire', 'Counter outlet (position approximate)', room=room)
 
     pantry(K); sink(K); fridge(K); range_(K); microwave(K); dishwasher(K, D); laundry(K, outlet)

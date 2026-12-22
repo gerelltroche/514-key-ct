@@ -119,5 +119,5 @@ def build(kit):
     src('range task light', 21.2, 22.55, 4.55, 14, .5, SOFT, 'AREA')
     # outside: coach lanterns either side of the garage door, portico, lanai fan, pool and spa
     for i, x in enumerate((0, 19.9)): src(f'coach {i}', x, -4.7, 7.6, 330, .15, WARM)
-    src('lanai fan', 27.8, 52.2, 7.0, 260, .25); src('lanai flush', 45, 54.2, 8.3, 90, .25)
+    src('lanai fan', 27.8, 52.2, 7.0, 260, .25); src('lanai flush', 21, 52.1, 7.9, 90, .25)
     src('pool light', 34.6, 66, -1.9, 420, .35, '#bfeaff'); src('spa light', 43.3, 70.7, -1.3, 90, .25, '#bfeaff')

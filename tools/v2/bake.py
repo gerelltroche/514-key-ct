@@ -17,8 +17,8 @@ os.makedirs(RAW, exist_ok=True); os.makedirs(LM, exist_ok=True)
 SIZE = {'int': 3072, 'fix': 2048, 'ext': 2048}
 if DRAFT: SIZE = {'int': 2048, 'fix': 2048, 'ext': 1536}
 # target samples per texel, already multiplied by what each layer needs
-SPP = {'int': {'sky': 64, 'day': 32, 'gold': 32, 'lamp': 24, 'furnao': 16}, 'fix': {'sky': 64, 'day': 32, 'gold': 32, 'lamp': 32}, 'ext': {'sky': 32, 'day': 16, 'gold': 16, 'lamp': 16}}
-if DRAFT: SPP = {a: {l: max(8, n // 4) for l, n in v.items()} for a, v in SPP.items()}
+SPP = {'int': {'sky': 96, 'day': 32, 'gold': 32, 'lamp': 24, 'furnao': 16}, 'fix': {'sky': 96, 'day': 32, 'gold': 32, 'lamp': 32}, 'ext': {'sky': 32, 'day': 16, 'gold': 16, 'lamp': 16}}
+if DRAFT: SPP = {a: {l: max(8, n // 6 // 8 * 8) for l, n in v.items()} for a, v in SPP.items()}
 if arg('spp'): SPP = {a: {l: int(arg('spp')) for l in v} for a, v in SPP.items()}
 PASS_TEXSAMPLES = 60e6   # texel-samples per locked pass (a few minutes at most)
 PATCH, NS = 8, 64
@@ -271,6 +271,8 @@ def prep():
                 c4 = np.stack([p - e * tx - e * ty, p + e * tx - e * ty, p + e * tx + e * ty, p - e * tx + e * ty], 1)
                 gx, gy = np.meshgrid(np.arange(8), np.arange(8)); o4 = np.array([[0, 0], [1, 0], [1, 1], [0, 1]]); u4 = (np.stack([gx.ravel(), gy.ravel()], 1)[:, None] + o4 + px[k]) / R
                 tri = [0, 1, 2, 0, 2, 3]; bake.setdefault(nm, []).append((c4[:, tri].reshape(-1, 3, 3), np.repeat(n, 6, 0).reshape(-1, 3, 3), np.array(['plastic_white'] * 128, object), u4[:, tri].reshape(-1, 3, 2)))
+        ch = [(s['P'][q], s['N'][q], s['uv'][q]) for s in S for q in [~s['prb']] if q.any()]
+        np.savez(f'{OUT}/charts_{a}.npz', P=np.concatenate([c[0] for c in ch]).astype(np.float32), N=np.concatenate([c[1] for c in ch]).astype(np.float32), uv=np.concatenate([c[2] for c in ch]).astype(np.float32))
         if px: smp[a + '_px'] = np.array(px); smp[a + '_n'] = np.array(pn)
         dens = [(math.sqrt(np.abs(np.cross(s['uv'][q][:, 1] - s['uv'][q][:, 0], s['uv'][q][:, 2] - s['uv'][q][:, 0])).sum() / 2 * R * R / max(s['ar'][q].sum(), 1e-9)), s['ar'][q].sum()) for s in S for q in [~s['prb']] if q.any()] if 0 else []
         dd = {}
@@ -421,9 +423,40 @@ def fill(img, ok, it=None):
     for c, w in pyr[-2::-1]:
         up = cv2.resize(r, (c.shape[1], c.shape[0]), interpolation=cv2.INTER_LINEAR); r = c + up * (1 - w)[..., None]
     return r
+def narrow(a, R, good, reach):
+    """Strips and small charts (trim, frames, mantels) are too thin for an image-space denoiser. For their texels: weights over the
+    nearest good texels in the real world, across chart borders, on surfaces that face the same way."""
+    import cv2; from scipy.spatial import cKDTree; from scipy import ndimage
+    z = np.load(f'{OUT}/charts_{a}.npz'); P, N, uv = z['P'], z['N'], z['uv'].astype(np.float64) * R - .5; ids = np.zeros((R, R), np.int32)
+    for i, t in enumerate(np.round(uv * 16).astype(np.int32)): cv2.fillConvexPoly(ids, t, i + 1, shift=4)
+    m = ids > 0; lab, n = ndimage.label(m); d = cv2.distanceTransform(m.astype(np.uint8), cv2.DIST_L2, 3); wide = ndimage.maximum(d, lab, np.arange(n + 1)); wide[0] = 99
+    tm = wide[lab] < 7; del d; yx = np.argwhere(m); t = ids[m] - 1; del ids; q = yx[:, ::-1].astype(np.float64); A0, e1, e2 = uv[t, 0], uv[t, 1] - uv[t, 0], uv[t, 2] - uv[t, 0]; det = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]; det = np.where(np.abs(det) < 1e-9, 1e-9, det); w = q - A0
+    b1 = np.clip((w[:, 0] * e2[:, 1] - w[:, 1] * e2[:, 0]) / det, 0, 1); b2 = np.clip((e1[:, 0] * w[:, 1] - e1[:, 1] * w[:, 0]) / det, 0, 1); k = np.maximum(1, b1 + b2); b1, b2 = b1 / k, b2 / k; b = np.stack([1 - b1 - b2, b1, b2], 1)[..., None]
+    F = np.concatenate([(P[t] * b).sum(1), (N[t] * b).sum(1) * reach * 1.6], 1).astype(np.float32); ok = good[m]; tgt = tm[m]
+    if not tgt.any() or not ok.any(): return None
+    src = np.where(ok)[0]; Fs = F[src]; tr = cKDTree(Fs); F = F[tgt]; K = 48; IX, WT = np.empty((len(F), K), np.int32), np.empty((len(F), K), np.float32); log(f'{a}: {len(F)} narrow texels of {len(yx)}')
+    for i in range(0, len(F), 100000):   # in chunks: the full neighbour table in 64 bit would not fit beside other jobs
+        dist, ix = tr.query(F[i:i + 100000], k=K, distance_upper_bound=reach, workers=2); miss = ~np.isfinite(dist); ix[miss] = 0; dist[miss] = 1e9; IX[i:i + 100000] = ix; off = ((Fs[ix, :3] - F[i:i + 100000, None, :3]) * F[i:i + 100000, None, 3:]).sum(-1) / (reach * 1.6)   # height above the target's own plane: a dark hidden face just behind must not count
+        WT[i:i + 100000] = np.exp(-np.minimum(dist / (reach * .45), 30) ** 2 / 2 - np.minimum(np.abs(off) / .015, 30) ** 2 / 2)
+    return yx[tgt].astype(np.int32), yx[src].astype(np.int32), IX, WT
+def apply_narrow(nb, raw, v, passes):
+    """first pass gathers raw samples (unbiased, no clipping: most of the light sits in few samples), later passes smooth the result"""
+    ty, sy, ix, wt = nb; done = np.zeros(v.shape[:2], bool)
+    for p in range(passes):
+        x = (v if p else raw)[sy[:, 0], sy[:, 1]]; out = v[ty[:, 0], ty[:, 1]]
+        for i in range(0, len(ty), 200000):
+            w = wt[i:i + 200000, :, None]; W = w.sum(1); m = (x[ix[i:i + 200000]] * w).sum(1) / np.maximum(W, 1e-9); o = W[:, 0] > 1e-3; out[i:i + 200000][o] = m[o]
+        v[ty[:, 0], ty[:, 1]] = out
+    done[ty[:, 0], ty[:, 1]] = True; return done
+def denoise(v, mb=700):
+    """OIDN lightmap filter with a memory cap (it tiles by itself)"""
+    from pyoidn import Device; from pyoidn.filter import Filter, OIDN_FILTER_TYPE_RT_LIGHTMAP, OIDN_FORMAT_FLOAT3
+    v = np.ascontiguousarray(v, np.float32); out = np.zeros_like(v)
+    with Device() as d:
+        d.commit(); f = Filter(d, OIDN_FILTER_TYPE_RT_LIGHTMAP); f.set_image('color', v, OIDN_FORMAT_FLOAT3); f.set_image('output', out, OIDN_FORMAT_FLOAT3); f.set_int('maxMemoryMB', mb); f.commit(); f.execute(); f.release()
+    assert out.max() > 0 or v.max() == 0, 'denoiser returned nothing'; return out
 def encode():
     from PIL import Image; import cv2
-    from pyoidn.denoise import denoise, OIDN_FILTER_TYPE_RT_LIGHTMAP
     pj = json.load(open(OUT + '/prep.json')); size = pj['size']; pr = np.load(OUT + '/probes.npz'); man = dict(encoding='irradiance = pow(texel, 3.0) * range; linear data, no sRGB', units='true irradiance E: outgoing radiance = albedo / PI * E (three.js lightMap intensity 1)',
         flipY=False, uv='TEXCOORD_1', mips='LOD 0 to 2 only (4 px chart padding; 8 px probe patches)', layers=dict(sky='blue sky only', day='sun az 150 el 52', gold='sun az 247 el 17', lamp='all ceiling and table lamps', furnao='MULTIPLIER (0..1) for the int atlas, apply only while furniture is shown'), atlases={})
     def save(name, v):
@@ -439,7 +472,7 @@ def encode():
         z = np.load(vf)['img']; cov = z[..., 3] > .5 if z[..., 3].max() > 0 else z[..., 0] > 0; good = cov & (z[..., 0] > .12); px = pr[a + '_px'] if a + '_px' in pr else []; N = pr[a + '_n'] if len(px) else None
         pm = np.zeros((R, R), bool)
         for x, y in px: pm[y:y + 8, x:x + 8] = True
-        sam = good.copy(); good &= ~pm; layers = {}
+        sam = good.copy(); good &= ~pm; layers = {}; nb = narrow(a, R, good, .5 if a != 'ext' else 1.2)
         g = (np.stack(np.meshgrid(np.arange(8), np.arange(8)), -1) - 1) / 5; dirs = oct_dec(np.clip(g, 0, 1))
         basis = lambda n: np.concatenate([np.maximum(n, 0) ** 2, np.maximum(-n, 0) ** 2], -1)
         for l in SPP[a]:
@@ -453,11 +486,11 @@ def encode():
                 if ok.sum() < 6: ok = np.ones(64, bool)
                 e = e[ok]; m = e.mean(0); hi = np.percentile(e, 95, axis=0) + 1e-6; e = np.minimum(e, hi); m = e.mean(0); X = basis(n[ok]); lam = 1.5
                 c = np.linalg.solve(X.T @ X + lam * np.eye(6), X.T @ (e - m)) + m; pv.append(np.maximum(basis(dirs) @ c, m * .05))
-            if l == 'furnao': good_l = good; v = np.minimum(v, 1)
-            else: good_l = good
-            v = fill(v, good_l)
-            v = denoise(np.ascontiguousarray(v, np.float32), filter_type=OIDN_FILTER_TYPE_RT_LIGHTMAP)
-            v = fill(np.maximum(v, 0), good_l)
+            good_l = good
+            if l == 'furnao': v = np.minimum(v, 1)
+            raw = v; v = fill(v, good_l)
+            v = denoise(v)
+            v = np.maximum(v, 0); v = fill(v, good_l | (apply_narrow(nb, raw, v, 4 if DRAFT else 2) if nb else False))
             for (x, y), p in zip(px, pv): v[y:y + 8, x:x + 8] = p
             if l == 'furnao': v = np.repeat(v.mean(-1, keepdims=True), 3, -1)
             np.save(f'{RAW}/{a}_{l}.final.npy', v.astype(np.float16)); r = save(f'{a}_{l}', v)
@@ -492,7 +525,7 @@ def verify():
                     p.operation = p2.operation = p3.operation = 'MULTIPLY'; k = L['range'] / math.pi; p3.inputs[1].default_value = [c * k for c in col[:3]]; ln(u.outputs[0], t.inputs[0]); ln(t.outputs[0], p.inputs[0]); ln(t.outputs[0], p.inputs[1]); ln(p.outputs[0], p2.inputs[0]); ln(t.outputs[0], p2.inputs[1]); ln(p2.outputs[0], p3.inputs[0]); ln(p3.outputs[0], e.inputs[0]); ln(e.outputs[0], o.inputs[0])
         e, t = [Vector([float(v) for v in arg(k).split(',')]) for k in ('eye', 'at')]; c = bpy.data.cameras.new('C'); c.angle = math.radians(float(arg('fov', '75'))); c.clip_start = .1; c.clip_end = 2000
         o = bpy.data.objects.new('C', c); o.location = e; o.rotation_euler = (t - e).to_track_quat('-Z', 'Y').to_euler(); s.collection.objects.link(o); s.camera = o; s.render.resolution_x, s.render.resolution_y = W, Hh
-        s.render.engine = 'CYCLES'; s.cycles.samples = 8 if mode == 'lm' else 64; s.cycles.max_bounces = 0 if mode == 'lm' else 8; s.cycles.transparent_max_bounces = 16; s.cycles.use_denoising = mode != 'lm'; s.view_settings.view_transform = 'Raw'
+        s.render.engine = 'CYCLES'; s.cycles.samples = 8 if mode == 'lm' else 64; s.cycles.max_bounces = 1 if mode == 'lm' else 8; s.cycles.transparent_max_bounces = 16; s.cycles.use_denoising = mode != 'lm'; s.view_settings.view_transform = 'Raw'
         s.render.image_settings.file_format = 'OPEN_EXR'; s.render.filepath = f'{OUT}/v_{mode}.exr'
         with Lock(): bpy.ops.render.render(write_still=True)
         im = bpy.data.images.load(s.render.filepath); b = np.empty(W * Hh * 4, np.float32); im.pixels.foreach_get(b); res.append(b.reshape(Hh, W, 4)[::-1, :, :3])

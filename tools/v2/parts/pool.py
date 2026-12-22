@@ -153,11 +153,11 @@ def pool():
         z = W_POOL - .62 - .68 * k; q = clip([p.copy() for p in out0], A + inn * (1.05 * (k + 1)), inn, A)
         st = K.prism('step', [(p.x, p.y) for p in q], -4.2, z, 'pool_plaster', bevel=.04)
         shell.append(drop(st, lambda f: f.normal.z < -.5))
-    K.tag(K.join(shell, 'pool_shell'), 'pool', 'Concrete pool shell, about 11 x 19 ft plus the step alcove', 'site')
+    K.tag(K.join(shell, 'pool_shell'), 'pool', 'Concrete pool shell, about 11 x 19 ft plus the step alcove (depth estimated)', 'site')
     # fittings
     fit = [K.cyl('drain', 28, 68.4, floor_h(28) - .02, floor_h(28) + .05, .42, 'plastic_white', bevel=.02, n=28)]
     for i in range(6): fit.append(K.box('slot', 27.72, 28.28, 68.14 + i * .1, 68.17 + i * .1, floor_h(28) + .045, floor_h(28) + .053, 'plastic_gray'))
-    K.tag(K.join(fit, 'pool_drain'), 'pool', 'Main drain', 'site')
+    K.tag(K.join(fit, 'pool_drain'), 'pool', 'Main drain (position estimated)', 'site')
     def wallfit(p, q, t, z, inside=0.0):
         P = Vector(p).lerp(Vector(q), t); d = (Vector(q) - Vector(p)).normalized(); nrm = Vector((-d.y, d.x)); o = []
         for r, dep, m in ((.13, .03, 'plastic_white'), (.075, .055, 'plastic_white'), (.035, .058, 'plastic_black')):
@@ -278,7 +278,7 @@ def planter():
     K.tag(K.join(W, 'planter_wall'), 'pool', 'Raised planter at the pool edge (size approximate)', 'site')
     t = loft('planter_tile', [[(x1 + .012, y0 + .5, z), (x1 + .012, y0 - .012, z), (x0 - .012, y0 - .012, z), (x0 - .012, y0 + .5, z)] for z in (h - .17, -.56)], 'pool_tile', closed=False)
     t.data.flip_normals(); fixn(t, Vector(((x0 + x1) / 2, y0 + 1, .3))); K.tag(t, 'pool', 'Planter tile face', 'site')
-    s = K.mesh('planter_soil', [(x0 + .4, y0 + .4, h - .2), (x1 - .4, y0 + .4, h - .2), (x1 - .4, y1 - .3, h - .2), (x0 + .4, y1 - .3, h - .2)], [(0, 1, 2, 3)], 'mulch'); K.tag(s, 'pool', 'Planter bed', 'site')
+    s = K.mesh('planter_soil', [(x0 + .4, y0 + .4, h - .2), (x1 - .4, y0 + .4, h - .2), (x1 - .4, y1 - .3, h - .2), (x0 + .4, y1 - .3, h - .2)], [(0, 1, 2, 3)], 'mulch'); K.tag(s, 'pool', 'Planter bed (size approximate)', 'site')
     random.seed(4); base = palm_clump(); base.location = (34.6, 75.35, h - .25); K.tag(base, None, 'Planter palm', 'site')
     for x, sc, r in ((31.4, .8, 1.2), (28.3, .95, 2.6)):
         o = base.copy(); o.location = (x, 75.35, h - .25); o.scale = (sc,) * 3; o.rotation_euler = (0, 0, r); K.link(o)
@@ -316,7 +316,7 @@ def lanai():
     for x in (XS + .28, 23.7, 32.4, 41, XN - .28): P.append(drop(K.box('post', x - .25, x + .25, 56.75, 57.25, DECK, BEAM + .01, 'stucco_white', bevel=.02), lambda f: abs(f.normal.z) > .95))
     P.append(drop(K.box('beam', XS - .25, XN + .25, 56.7, 57.3, BEAM, 8.7, 'stucco_white', bevel=.015), lambda f: f.normal.z > .95))
     K.tag(K.join(P, 'lanai_posts'), 'lanai', 'Lanai posts and beam', 'shell')
-    E = [drop(K.box('end', x - .18, x + .18, y0, 56.72, 7.6, CEIL + .08, 'stucco_white', bevel=.01), lambda f: f.normal.z > .95 or abs(f.normal.y) > .95) for x, y0 in ((XS, 47.05), (XN, 51.65))]
+    E = [drop(K.box('end', x - .18, x + .18, y0, 56.78, 7.6, CEIL + .08, 'stucco_white', bevel=.01), lambda f: f.normal.z > .95 or f.normal.y < -.95) for x, y0 in ((XS, 47.05), (XN, 51.65))]
     K.tag(K.join(E, 'lanai_end_beams'), 'lanai', 'Lanai end walls above the screens', 'shell')
     hl = house_line(); c = fill('lanai_ceiling', [[(XS + .2, 47.05)] + hl[1:-1] + [(XN - .2, 51.65), (XN - .2, 56.72), (XS + .2, 56.72)]], CEIL, 'ceiling'); c.data.flip_normals(); K.tag(c, 'lanai', 'Lanai ceiling, textured', 'ceil')
     b = K.sweep('lanai_trim', [(p[0], p[1], CEIL) for p in hl[1:-1]], [(0, -.12), (-.05, -.12), (-.05, -.03), (-.02, 0), (0, 0)], 'trim_white')
@@ -393,9 +393,9 @@ def ends():
     """Screened ends of the lanai, each with a screen door."""
     F, S = [], []; w, zb, ch = .167, DECK, 2.68; add = lambda *a, **k: F.append(bar('e', *a, **k))
     for x, y0, d0, d1, s in ((XS, 47.05, 49.75, 52.75, -1), (XN, 51.65, 52.45, 55.45, 1)):
-        for y in (y0 + .09, 56.62): add((x, y, zb), (x, y, 7.6), w, w, up=(1, 0, 0))
-        for y in (d0 - .09, d1 + .09): add((x, y, zb), (x, y, 7.6), w, w, up=(1, 0, 0))
-        add((x, y0 + .17, 7.51), (x, 56.54, 7.51), w, w); add((x, d0, 6.98), (x, d1, 6.98), w, w)
+        for y in (y0 + .09, 56.62): add((x, y, zb), (x, y, 7.61), w, w, up=(1, 0, 0))
+        for y in (d0 - .09, d1 + .09): add((x, y, zb), (x, y, 7.61), w, w, up=(1, 0, 0))
+        add((x, y0 + .1, 7.505), (x, 56.6, 7.505), w * .88, w); add((x, d0 - .02, 6.98), (x, d1 + .02, 6.98), w * .88, w)
         for a, b in ((y0 + .17, d0 - .17), (d1 + .17, 56.54)):
             add((x, a, zb + .04), (x, b, zb + .04), w, .08); S.append([(x, a, zb + .08), (x, b, zb + .08), (x, b, 7.43), (x, a, 7.43)][::-s])
         S.append([(x, d0, 7.06), (x, d1, 7.06), (x, d1, 7.43), (x, d0, 7.43)][::-s])

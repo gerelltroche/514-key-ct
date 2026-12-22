@@ -253,7 +253,7 @@ def stuff(K):
     for u in (-8.6, -1.6): g.box('black_metal', u - .05, u + .05, 5.55, 5.95, 0, .02, .003); g.pipe('black_metal', [(u, 5.78, .01), (u, 5.76, .38), (u, 5.92, .42)], .024, 8, .06)
     for q in (-.06, .06): g.pipe('black_metal', [(1.05 + q, 5.25, .02), (1.05 + q, 5.2, .32), (1.05 + q, 5.34, .4)], .022, 8, .05)
     g.box('black_metal', .93, 1.17, 4.9, 5.75, 0, .03, .008)
-    g.done('garage_hooks', 'trim', 'Wall hooks', room='garage')
+    g.done('garage_hooks', 'trim', 'Wall hooks (position approximate)', room='garage')
     a, b, z = -12.4, .6, 7.05
     for w in (.03, .35, .68, 1.0): g.pipe('plastic_white', [(a, z, w), (b, z, w)], .012, 6)
     g.pipe('plastic_white', [(a, z - .14, 1.012), (b, z - .14, 1.012)], .012, 6)
@@ -280,4 +280,4 @@ def stuff(K):
     for x in (-.45, .45): g.pipe(w, [(x, -.1, .5), (x, -.12, .06)], .045, 10); g.pipe(w, [(x, .0, 1.2), (x, .32, .42)], .022, 6)
     g.box('black_metal', -.62, .62, -.75, -.1, .03, .055, .006); g.pipe('black_metal', [(-.66, .3, .42), (.66, .3, .42)], .026, 8)
     for x in (-.72, .58): g.lathe('rubber', (x, .3, .42), (1, 0, 0), [(.18, 0), (.36, .0), (.41, .04), (.41, .1), (.36, .14), (.18, .14)], 20); g.lathe(w, (x, .3, .42), (1, 0, 0), [(.19, .02), (.19, .12)], 14, True, True)
-    g.done('hand_truck', None, 'Hand truck', 'furn', 'garage')
+    g.done('hand_truck', None, 'Hand truck (position approximate)', 'furn', 'garage')
