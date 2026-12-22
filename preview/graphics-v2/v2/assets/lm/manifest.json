@@ -19,27 +19,27 @@
     "sky": {
      "file": "int_sky.webp",
      "small": "int_sky_s.webp",
-     "range": 1.0501
+     "range": 0.9341
     },
     "day": {
      "file": "int_day.webp",
      "small": "int_day_s.webp",
-     "range": 3.067
+     "range": 2.92398
     },
     "gold": {
      "file": "int_gold.webp",
      "small": "int_gold_s.webp",
-     "range": 2.97715
+     "range": 2.89822
     },
     "lamp": {
      "file": "int_lamp.webp",
      "small": "int_lamp_s.webp",
-     "range": 16.60497
+     "range": 16.6169
     },
     "open": {
      "file": "int_open.webp",
      "small": "int_open_s.webp",
-     "range": 2.10219
+     "range": 2.11307
     },
     "furnao": {
      "file": "int_furnao.webp",
@@ -55,27 +55,27 @@
     "sky": {
      "file": "fix_sky.webp",
      "small": "fix_sky_s.webp",
-     "range": 0.62213
+     "range": 0.62054
     },
     "day": {
      "file": "fix_day.webp",
      "small": "fix_day_s.webp",
-     "range": 0.31608
+     "range": 0.32447
     },
     "gold": {
      "file": "fix_gold.webp",
      "small": "fix_gold_s.webp",
-     "range": 2.32938
+     "range": 2.3614
     },
     "lamp": {
      "file": "fix_lamp.webp",
      "small": "fix_lamp_s.webp",
-     "range": 27.37726
+     "range": 27.73012
     },
     "open": {
      "file": "fix_open.webp",
      "small": "fix_open_s.webp",
-     "range": 2.28486
+     "range": 2.28835
     }
    }
   },
@@ -85,22 +85,22 @@
     "sky": {
      "file": "ext_sky.webp",
      "small": "ext_sky_s.webp",
-     "range": 2.68631
+     "range": 2.68625
     },
     "day": {
      "file": "ext_day.webp",
      "small": "ext_day_s.webp",
-     "range": 4.74927
+     "range": 4.73913
     },
     "gold": {
      "file": "ext_gold.webp",
      "small": "ext_gold_s.webp",
-     "range": 3.58276
+     "range": 3.58149
     },
     "lamp": {
      "file": "ext_lamp.webp",
      "small": "ext_lamp_s.webp",
-     "range": 4.50602
+     "range": 4.52779
     }
    }
   }

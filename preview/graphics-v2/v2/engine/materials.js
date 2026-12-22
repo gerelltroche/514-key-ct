@@ -85,7 +85,7 @@ float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return m
 		vec3 seen = textureLod( envMap, envMapRotation * envDir( normalize( V + r - N * dot( V, N ) * .1 ) ), ENVMAP_MAX_LOD * .56 ).rgb * envMapIntensity; gl_FragColor = vec4( ( seen * diffuse * .92 + vec3( .012 ) ) * .8 + totalSpecular, .8 );
 	#else
 		vec2 e = fract( vec2( abs( N.x ) > .6 ? wp.z : wp.x, wp.y ) * FCELL ) - .5; vec3 r = N * .35 + vec3( e.x, e.y, e.x ) * FBEND + vec3( sin( wp.y * 19. ), sin( ( wp.x + wp.z ) * 23. ), 0. ) * .06; vec3 q = normalize( V + r );
-		vec3 seen = mix( uGlow * vec3( .5, .56, .42 ), uGlow, smoothstep( -.35, .4, q.y + .25 * sin( q.x * 7. + q.z * 5. ) ) ); float edge = 1. - .32 * smoothstep( .3, .5, max( abs( e.x ), abs( e.y ) ) ) * step( .01, FBEND ); gl_FragColor = vec4( seen * diffuse * edge * ( .8 + .2 * abs( dot( normal, geometryViewDir ) ) ) + totalSpecular, .96 );
+		vec3 seen = mix( uGlow * vec3( .5, .56, .42 ), uGlow, smoothstep( -.35, .4, q.y + .25 * sin( q.x * 7. + q.z * 5. ) ) ); float edge = 1. - .32 * smoothstep( .3, .5, max( abs( e.x ), abs( e.y ) ) ) * step( .01, FBEND ); gl_FragColor = vec4( seen * diffuseColor.rgb * edge * ( .8 + .2 * abs( dot( normal, geometryViewDir ) ) ) + totalSpecular, .96 );
 	#endif
 	}
 #else
@@ -139,7 +139,7 @@ export class Materials {
     if (d.doubleSided || DOUBLE.test(name)) m.side = T.DoubleSide;
     const lm = opt.atlas && E.lm.tex(opt.atlas); if (lm) { m.lightMap = lm; m.lightMapIntensity = 1; }
     if (/^glass_(clear|smoke|dome)/.test(name)) { def.GLASS = 1; m.lightMap = null; m.roughness = Math.max(.02, d.rough || 0); m.transparent = true; m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.depthWrite = false; m.side = T.DoubleSide; m.userData.clear = true; }
-    else if (/^glass_(obscure|block)/.test(name)) { def.FROST = opt.inner ? 2 : 1; def.FCELL = name === 'glass_block' ? '1.55' : '14.'; def.FBEND = name === 'glass_block' ? '.5' : '.12'; m.lightMap = null; m.transparent = true; m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.depthWrite = false; m.side = T.DoubleSide; m.userData.clear = true; }
+    else if (/^glass_(obscure|block)/.test(name)) { def.FROST = opt.inner ? 2 : 1; def.FCELL = name === 'glass_block' ? '1.55' : '14.'; def.FBEND = name === 'glass_block' ? '.5' : '0.'; m.lightMap = null; m.transparent = true; m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.depthWrite = false; m.side = T.DoubleSide; m.userData.clear = true; }
     else if ((d.opacity ?? 1) < 1) { m.transparent = true; m.opacity = d.opacity; m.depthWrite = false; if (name === 'screen_mesh') { def.GRAZE = 1; m.opacity = d.opacity * .8; } }
     if (d.emissive || name === 'bulb_glow' || name === 'lamp_shade') { m.emissive.set(d.emissive || '#ffdcb0'); const lamp = /bulb|lamp|_lit/.test(name); m.userData.em = d.emissiveStrength ?? (name === 'lamp_shade' ? 1.2 : 6); m.userData.lamp = lamp; m.emissiveIntensity = lamp ? m.userData.em * E.lampLevel : m.userData.em; }
     if (/palm_frond|leaf_|^hedge/.test(name)) def.SWAY = 1;
