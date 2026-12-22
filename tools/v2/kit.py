@@ -17,25 +17,11 @@ ROOMS = {r[0]: dict(id=r[0], name=r[1], x0=r[2], x1=r[3], y0=r[4], y1=r[5], floo
 ENV, CUTS, SEGS = H['envelope'], H['cuts'], H['segs']
 # Openings corrected from the photos come from app/v2/fixes.js, already applied above.
 
-# ---------- roof (same surface as v1) ----------
-PITCH = 5 / 12
-def _hip(X, Y, x0, x1, y0, y1, base):
-    return None if (X < x0 or X > x1 or Y < y0 or Y > y1) else base + PITCH * min(X - x0, x1 - X, Y - y0, y1 - Y)
+# ---------- roof: planes, heights and ceilings live in parts/roof.py ----------
 def roof_h(X, Y):
-    """Top-of-shingle height over plan point, or None outside the roof."""
-    c = [_hip(X, Y, -1.5, 58, -1.5, 57.5, 9), _hip(X, Y, 30, 61.1, 23, 57.5, 9)]
-    if -1.5 <= X <= 21.5 and -3.5 <= Y <= 16: c.append(9 + PITCH * min(X + 1.5, 21.5 - X))
-    if 30.5 <= X <= 41.1 and 1.2 <= Y <= 18: c.append(10.6 + PITCH * min(X - 30.5, 41.1 - X))
-    c = [v for v in c if v is not None]
-    return max(c) if c else None
-def ceil_h(X, Y, ch):
-    """Ceiling height at a plan point for a room whose nominal ceiling is ch: the vault follows the roof 0.9 ft below it."""
-    r = roof_h(X, Y)
-    if ch > 12.4 and 20 <= X <= 39.1 and 12.4 < Y <= 46.4:
-        # Great room (kitchen, gallery, family): kitchen3.jpg and skylights.jpg show the ceiling falling toward the slider wall.
-        # Scaled from the 9.7 ft slider it meets that wall about 4.5 ft above the slider head. Slope and peak are estimates.
-        ch = min(14.0, 11.0 + 0.25 * max(0, 46.3 - Y))
-    return ch if r is None else min(ch, r - 0.9)
+    from parts import roof; return roof.roof_h(X, Y)
+def ceil_h(X, Y, ch, room=None):
+    from parts import roof; return roof.ceil_h(X, Y, ch, room)
 
 def inside(X, Y, poly=ENV):
     c, j = False, len(poly) - 1

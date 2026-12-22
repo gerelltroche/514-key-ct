@@ -77,7 +77,7 @@ export const favs = () => store.local.fFav || [];
 /** what = {item, slots?, size?, real?} or {box}. Goes into placing mode in the room being furnished. */
 export async function add(app, what, where) {
   if (!app.E || !app.E.items) return app.toast('The 3D view is not running, so nothing can be placed. You can still browse.'); const r = where || room(app); if (what.item) recent(what.item); app.clearStack(); F.arrange(app, true); look(app, r); app.render();
-  if (phone()) app.sheet.set('peek'); let id = null; try { id = await app.E.items.place(what, { room: r }); } catch (e) { console.warn(e); } if (!id) return app.toast('That piece could not be loaded. Try another.'); app.E.items.select(id);
+  if (phone()) app.sheet.set('peek'); let id = null; const slow = setTimeout(() => app.toast('Bringing it in', 15000), 700); try { id = await app.E.items.place(what, { room: r }); } catch (e) { console.warn(e); } clearTimeout(slow); const t = document.querySelector('#toast'); if (/^Bringing/.test(t.textContent)) t.classList.remove('on'); if (!id) return app.toast('That piece could not be loaded. Try another.'); app.E.items.select(id);
   app.tip('placed', matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Move the mouse to where it goes and click.' : 'Drag it where you want it. The ring turns it.'); return id;
 }
 /** What a piece measures as it stands. */

@@ -30,7 +30,7 @@ class Lock:
     """the shared render lock; kept across passes until HOLD seconds are used up, so short passes do not queue one by one"""
     HOLD, f, t = 480 if DRAFT else 240, None, 0
     def __enter__(s):
-        if Lock.f is None: Lock.f = open('/tmp/v2-render.lock', 'a'); fcntl.flock(Lock.f, fcntl.LOCK_EX); Lock.t = time.time()
+        if Lock.f is None: Lock.f = open(os.environ.get('V2_LOCK', '/tmp/v2-render.lock'), 'a'); fcntl.flock(Lock.f, fcntl.LOCK_EX); Lock.t = time.time()
         return s
     def __exit__(s, *a):
         if time.time() - Lock.t > Lock.HOLD or a[0]: Lock.release()

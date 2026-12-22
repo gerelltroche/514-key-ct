@@ -30,7 +30,7 @@ export default { id: 'retrofuture', n: 'Retro-future', blurb: 'Curves, chrome an
     },
     bed2(k) {
       k.note('Listening lounge and guest room. The sofa folds out, the speakers aim at it, and the shag soaks up the echo. Lit by orbs, because there is no ceiling light.');
-      k.at('rug-shag', 49.6, 18.4, N, { rug: 'rug_shag_charcoal', size: { w: 96, d: 120 } }); k.wall('sofa-sleeper', 'w', 49.6, { fabric: 'fabric_charcoal', wood: 'wood_dark' }); const m = k.wall('media-pill-68', 'e', 50.2, { lacquer: 'lac_butter', door: 'lac_white' }); k.on(m, 'turntable', 0, 0, { wood: 'glaze_white', label: 'enamel_red' }); for (const x of [46.4, 54]) k.at('speaker-tower', x, 14.2, W, { wood: 'glaze_white', grille: 'grille_black' });
+      k.at('rug-shag', 49.6, 18.4, N, { rug: 'rug_shag_cream', size: { w: 96, d: 120 } }); k.wall('sofa-sleeper', 'w', 49.6, { fabric: 'tweed_teal', wood: 'wood_dark' }); const m = k.wall('media-pill-68', 'e', 50.2, { lacquer: 'lac_butter', door: 'lac_white' }); k.on(m, 'turntable', 0, 0, { wood: 'glaze_white', label: 'enamel_red' }); for (const x of [46.4, 54]) k.at('speaker-tower', x, 14.2, W, { wood: 'glaze_white', grille: 'grille_black' });
       k.at('lamp-floor-orbs', 45.2, 22.9, E, { metal: 'chrome' }); k.at('lamp-floor-orbs', 54.6, 22.9, E, { metal: 'chrome' }); k.at('guitar-classical', 54.4, 16.2, S, { top: 'wood_spruce' }); k.hang('art-space', 'w', 48.4, 5, { frame: 'black_metal' }); k.hang('art-space', 'w', 50.8, 5, { frame: 'black_metal' });
     },
     bed3(k) {
@@ -40,7 +40,7 @@ export default { id: 'retrofuture', n: 'Retro-future', blurb: 'Curves, chrome an
     },
     bed4(k) {
       k.note('A bright spare bedroom with drum nightstands and one big round rug.');
-      k.at('rug-round', 6.6, 40.8, 0, { rug: 'rug_braid_blush', size: { w: 108, d: 108 } }); k.wall('bed-queen-low', 's', 40.8, { wood: 'lac_white', bedding: 'bed_oat', sheets: 'bedding_white', accent: 'bed_clay' }); for (const y of [36.8, 44.8]) k.on(k.wall('night-drum', 's', y, { lacquer: 'lac_tomato', top: 'quartz' }), 'lamp-table-capsule', 0, 0, { enamel: 'enamel_cream' }); k.wall('dresser-tall-5', 'n', 41, { lacquer: 'lac_powder', top: 'quartz' }); k.hang('mirror-wavy', 'n', 44.4, 5, { frame: 'enamel_teal' }); k.at('plant-snake', 12.7, 45.3, 0, { pot: 'glaze_mustard' });
+      k.at('rug-round', 6.6, 40.8, 0, { rug: 'rug_braid_blush', size: { w: 108, d: 108 } }); k.wall('bed-queen-low', 's', 41.4, { wood: 'lac_white', bedding: 'bed_oat', sheets: 'bedding_white', accent: 'bed_clay' }); for (const y of [37.4, 45.4]) k.on(k.wall('night-drum', 's', y, { lacquer: 'lac_tomato', top: 'quartz' }), 'lamp-table-capsule', 0, 0, { enamel: 'enamel_cream' }); k.wall('dresser-tall-5', 'n', 41, { lacquer: 'lac_powder', top: 'quartz' }); k.hang('mirror-wavy', 'n', 44.4, 5, { frame: 'enamel_teal' }); k.at('plant-snake', 12.7, 45.3, 0, { pot: 'glaze_mustard' });
     },
     lanai(k) {
       k.note('Three sling loungers in a row facing the water, a fire table in the shade, and an orange dining set.');

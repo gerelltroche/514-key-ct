@@ -38,12 +38,12 @@ export default { id: 'minimal', n: 'Minimalist', blurb: 'Few pieces, plain shape
     bed3(k) {
       k.note('The office. The desk faces the door with the window to one side, so there is no glare on the screen.');
       k.at('rug-wool', 6.2, 26.6, 0, { rug: 'rug_wool_oat', size: { w: 96, d: 96 } }); const d = k.at('desk-stand-60', 4.2, 26.4, S, { top: 'wood_oak', metal: 'lac_white' }); k.on(d, 'lamp-desk', 2, .1, { enamel: 'enamel_white', rot: 20 }); k.at('chair-office', 2.2, 26.4, N, { fabric: 'tweed_smoke' }); k.on(d, 'book-stack', -1.9, .3, { one: 'bk_cream', top: 'bk_ink' });
-      k.wall('book-etagere-36', 'n', 26.2, { wood: 'wood_oak', metal: 'black_metal' }); k.at('plant-snake', 1.2, 31.2, 0, { pot: 'glaze_white' }); k.hang('art-hills', 'w', 5.6, 4.85, { frame: 'wood_oak' });
+      const b = k.wall('book-etagere-36', 'n', 26.2, { wood: 'wood_oak', metal: 'black_metal' }); k.on(b, 'book-stack', -.6, 0, { surf: 3, one: 'bk_cream', top: 'bk_ink' }); k.on(b, 'vase-trio', .6, 0, { surf: 2, one: 'glaze_white', two: 'glaze_oat', three: 'glaze_white' }); k.at('plant-snake', 1.2, 31.2, 0, { pot: 'glaze_white' }); k.hang('art-hills', 'w', 5.6, 4.85, { frame: 'wood_oak' });
     },
     bed4(k) {
       k.note('A calm spare bedroom: bed on the quiet wall, closet doors free to open.');
-      k.at('rug-wool', 6.4, 40.8, 0, { rug: 'rug_wool_stone', size: { w: 96, d: 120 } }); k.wall('bed-queen-low', 's', 40.8, { wood: 'wood_oak', bedding: 'bed_sage', sheets: 'bedding_white', accent: 'bed_oat' }); for (const y of [37, 44.6]) k.on(k.wall('night-nook', 's', y, { wood: 'wood_oak', drawer: 'lac_white' }), 'lamp-table-turned', 0, 0, { wood: 'wood_oak', shade: 'lamp_shade_linen' });
-      k.wall('dresser-cane-6', 'n', 40.9, { wood: 'wood_oak', cane: 'cane_white', metal: 'black_metal' }); k.hang('mirror-arch', 'n', 44.9, 3.6, { frame: 'wood_oak' });
+      k.at('rug-wool', 6.4, 40.8, 0, { rug: 'rug_wool_stone', size: { w: 96, d: 120 } }); k.wall('bed-queen-low', 's', 41.4, { wood: 'wood_oak', bedding: 'bed_sage', sheets: 'bedding_white', accent: 'bed_oat' }); for (const y of [37.6, 45.2]) k.on(k.wall('night-nook', 's', y, { wood: 'wood_oak', drawer: 'lac_white' }), 'lamp-table-turned', 0, 0, { wood: 'wood_oak', shade: 'lamp_shade_linen' });
+      k.wall('dresser-cane-6', 'n', 42, { wood: 'wood_oak', cane: 'cane_white', metal: 'black_metal' }); k.hang('mirror-round', 'n', 42, 5, { frame: 'wood_oak' });
     },
     lanai(k) {
       k.note('A table for six by the kitchen side and two loungers in the sun. The view from the family room is left empty.');

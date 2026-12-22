@@ -107,7 +107,7 @@ def build(id):
         ao = np.ones(len(v))
         for h in (.02, .045, .09, .16): ao -= np.clip(h - allf(v + n * h), 0, h) / h * .24
         ct = comb - n * np.einsum('ij,ij->i', comb, n)[:, None] * .85; ct /= np.linalg.norm(ct, axis=1, keepdims=True) + 1e-6
-        col = np.stack([patches(id, v, pa), pt, np.clip(ao, 0, 1), np.clip(fur / .16, 0, 1)], 1); fx = np.concatenate([ct, curl[:, None]], 1)
+        col = np.stack([patches(id, v, pa), pt, np.clip(ao, .5, 1), np.clip(fur / .16, 0, 1)], 1); fx = np.concatenate([ct, curl[:, None]], 1)
         V.append(v); T.append(t + off); off += len(v); N.append(n); W.append((idx, bw)); COL.append(col); FX.append(fx)
     V, T, N, COL, FX = map(np.concatenate, (V, T, N, COL, FX)); I = np.concatenate([a for a, _ in W]); WT = np.concatenate([b for _, b in W])
     # ---- nose, claws, tongue: small smooth glossy things, coloured by part (0 nose, .5 claw, 1 tongue)
@@ -129,11 +129,28 @@ def build(id):
             for dx, dz in ((-.052, .0), (-.018, .035), (.018, .035), (.052, .0)):
                 a = np.array([s * (x + dx * 1.17), .046, z + dz + .10]); p = dict(a=a, b=a + [0, -.022, .026], r0=.0125, r1=.004, s=(1, 1, 1)); hard(lambda X, p=p: cone(p, X), a + [0, -.01, .01], .04, .006, bone if s > 0 else bone.replace('FL', 'FR').replace('HL', 'HR'), .5)
     HV, HT, HN, HB, HC = map(np.concatenate, (HV, HT, HN, HB, HC))
-    write(id, order, J, (V, T, N, I, WT, COL, FX), (HV, HT, HN, HB, HC)); r = lambda v: [round(float(x), 4) for x in v]
+    co = D['collar']; c0, cn = np.array(co['at']), np.array(co['n']) / np.linalg.norm(co['n']); ux = np.array([1., 0, 0]); uz = np.cross(ux, cn); NA, prof = 48, [(-1, .002), (-.9, .011), (0, .015), (.9, .011), (1, .002)]; CV, CN, near = [], [], []; neckp = [p for p in main if p['part'] != 'ear' and p['bone'] not in ('head', 'jaw')]
+    fn_ = lambda X: field(neckp, X); rad = np.zeros((NA, len(prof)))
+    for j, (e, o) in enumerate(prof):
+        for i in range(NA):
+            t = i / NA * 2 * np.pi; d = np.cos(t) * uz + np.sin(t) * ux; q = c0 + cn * e * co['h'] / 2; rs = np.linspace(.02, .4, 160); f = fn_(q + rs[:, None] * d); k = np.argmax(f > 0); rad[i, j] = rs[k]
+    for _ in range(6): rad = .5 * rad + .25 * np.roll(rad, 1, 0) + .25 * np.roll(rad, -1, 0)
+    for i in range(NA):
+        t = i / NA * 2 * np.pi; d = np.cos(t) * uz + np.sin(t) * ux
+        for j, (e, o) in enumerate(prof): CV.append(c0 + cn * e * co['h'] / 2 + d * (rad[i, j] + co['lift'] + o)); CN.append(d + cn * e * .6)
+    CV, CN = np.array(CV), np.array(CN); CN /= np.linalg.norm(CN, axis=1, keepdims=True); m = len(prof); CT = np.array([t for i in range(NA) for j in range(m - 1) for t in ((i * m + j, ((i + 1) % NA) * m + j, i * m + j + 1), (i * m + j + 1, ((i + 1) % NA) * m + j, ((i + 1) % NA) * m + j + 1))])
+    g_ = np.cross(CV[CT[:, 1]] - CV[CT[:, 0]], CV[CT[:, 2]] - CV[CT[:, 0]]); CT = CT if (np.einsum('ij,ij->i', g_, CN[CT[:, 0]]) > 0).mean() > .5 else CT[:, ::-1]
+    body = np.where(np.isin(I[:, 0], [bi[k] for k in ('neck1', 'neck2', 'chest')]))[0]; mid = CV.reshape(NA, m, 3)[:, m // 2]; nr = [body[np.argsort(((V[body] - q) ** 2).sum(1))[:6]] for q in mid]; CB = np.zeros((NA, len(order)))
+    for i in range(NA):
+        for k in nr[i]: CB[i, I[k]] += WT[k]
+    CB /= CB.sum(1, keepdims=True)
+    for _ in range(4): CB = .5 * CB + .25 * np.roll(CB, 1, 0) + .25 * np.roll(CB, -1, 0)
+    CB = np.repeat(CB, m, 0); CI = np.argsort(-CB, 1)[:, :4]; CW = np.take_along_axis(CB, CI, 1); CW /= CW.sum(1, keepdims=True)
+    write(id, order, J, (V, T, N, I, WT, COL, FX), (HV, HT, HN, HB, HC), (CV, CT, CN, CI, CW, np.ones((len(CV), 4)), None)); r = lambda v: [round(float(x), 4) for x in v]
     print(id, 'fur mesh', len(V), 'verts', len(T), 'tris; hard', len(HV), 'top', V[:, 1].max().round(3), 'bottom', V[:, 1].min().round(3), 'x', np.abs(V[:, 0]).max().round(3), 'z', V[:, 2].min().round(3), V[:, 2].max().round(3))
     return dict(joints=[[k, bi.get(J[k][0], -1), r(J[k][1])] for k in order], eye=dict(at=r(ey['at']), r=ey['r'], dir=r(ey['dir'])), collar={**D['collar'], 'at': r(D['collar']['at'])}, withers=D['withers'], furMax=.16)
 
-def write(id, order, J, fur, hard):
+def write(id, order, J, fur, hard, collar):
     """Blender scene with an armature and two skinned meshes, exported as GLB, then meshopt."""
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     B = lambda v: (v[0], -v[2], v[1]); arm = bpy.data.armatures.new(id); ao = bpy.data.objects.new(id, arm); bpy.context.scene.collection.objects.link(ao); bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode='EDIT')
@@ -148,7 +165,7 @@ def write(id, order, J, fur, hard):
             if a is None: continue
             at = me.attributes.new(nm2, 'QUATERNION', 'POINT'); at.data.foreach_set('value', a.astype('f4').ravel())
         me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); me.normals_split_custom_set_from_vertices([Vector(B(n)).normalized() for n in N]); me.update()
-    mesh('fur', *fur); V, T, N, b, C = hard; mesh('hard', V, T, N, b[:, None], np.ones((len(V), 1)), C, None)
+    mesh('fur', *fur); V, T, N, b, C = hard; mesh('hard', V, T, N, b[:, None], np.ones((len(V), 1)), C, None); mesh('collar', *collar)
     raw = f'{TMP}/{id}.glb'; bpy.ops.wm.save_as_mainfile(filepath=f'{TMP}/{id}.blend'); bpy.ops.export_scene.gltf(filepath=raw, export_format='GLB', export_attributes=True, export_yup=True, export_animations=False, export_materials='NONE', export_skins=True, export_normals=True, export_texcoords=False)
     subprocess.run(['node', HERE + '/pack.mjs', raw, f'{OUT}/{id}.glb'], check=True)
 

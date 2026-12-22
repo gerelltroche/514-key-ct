@@ -34,7 +34,7 @@ export class Probes {
     const add = (id, ids, at, pad = .15) => { const rs = ids.map(R).filter(Boolean); if (!rs.length) return; const x0 = Math.min(...rs.map(r => r[2])) - pad, x1 = Math.max(...rs.map(r => r[3])) + pad, y0 = Math.min(...rs.map(r => r[4])) - pad, y1 = Math.max(...rs.map(r => r[5])) + pad, h = Math.max(...rs.map(r => r[7]));
       const c = at || [(x0 + x1) / 2, (y0 + y1) / 2, 4.6]; const p = { id, rooms: ids, min: new V3(x0, -.02, -y1), max: new V3(x1, h, -y0), pos: W(...c), rt: null, epoch: -1, users: [] }; this.list[id] = p; for (const i of ids) this.byRoom[i] = p; };
     this.byRoom = {};
-    add('great', ['kitchen', 'gallery', 'family'], [31.5, 30, 5]); add('foyer', ['foyer', 'foyer2'], [36.5, 9.5, 5]); add('primary', ['primary', 'bay'], [45, 39, 4.8]); add('tub', ['tubbathA', 'tubbathB'], [55.2, 30, 5]); add('showerb', ['showerA', 'showerB'], [54, 48.6, 5]); add('halls', ['hall', 'hall2'], [15.5, 31.2, 5]); add('garage', ['garage', 'garage2'], [10, 6, 5]);
+    add('great', ['kitchen', 'gallery', 'family'], [31.5, 30, 5]); add('foyer', ['foyer', 'foyer2'], [36.5, 9.5, 5]); add('primary', ['primary', 'bay'], [45, 39, 4.8]); add('tub', ['tubbathA', 'tubbathB'], [55.2, 30, 5]); add('showerb', ['showerA', 'showerB'], [56, 47.6, 5]); add('halls', ['hall', 'hall2'], [15.5, 31.2, 5]); add('garage', ['garage', 'garage2'], [10, 6, 5]);
     for (const r of H.rooms) if (!this.byRoom[r[0]]) add(r[0], [r[0]]);
     this.lanai = { id: 'lanai', rooms: [], min: new V3(-3, -.4, -76), max: new V3(48, 9.5, -46.5), pos: W(30, 57, 4.5), rt: null, epoch: -1, users: [], out: true };
   }

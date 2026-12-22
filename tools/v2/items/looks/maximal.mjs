@@ -10,7 +10,7 @@ export default { id: 'maximal', n: 'Maximalist', blurb: 'Rich color, pattern and
       k.at('rug-bloom', 47.9, 6.1, N, { size: { w: 108, d: 144 } }); const s = k.at('sofa-buttoned', 47.6, 2.02, W, { fabric: 'vel_forest', wood: 'wood_dark' }); k.soft(s, 'pillow-mix', .6, .3, { one: 'cloth_plum', two: 'cloth_mustard', three: 'cloth_terracotta' });
       const t = k.at('coffee-hoop', 47.6, 6.1, E, { metal: M, top: 'marble_green' }); k.on(t, 'book-stack', -.7, .3, { one: 'bk_rust', top: 'bk_teal' }); k.on(t, 'candle-holders', .8, -.2, { metal: M, wax: 'wax_clay' });
       for (const x of [45.1, 50.1]) k.at('chair-wing', x, 11, E, { fabric: 'print_garden', trim: 'vel_saffron', wood: 'wood_dark' }); const d = k.at('side-donut', 47.6, 11, E, { lacquer: 'lac_mustard' }); k.on(d, 'lamp-table-ribbed', 0, 0, { glaze: 'glaze_ink', shade: 'lamp_shade_color' });
-      for (const y of [2.4, 6.05, 9.7]) k.wall('book-library-40', 'n', y, { lacquer: 'lac_forest' }); const l = k.at('side-donut', 43.1, 2.6, E, { lacquer: 'lac_plum' }); k.on(l, 'lamp-table-pleated', 0, 0, { glaze: 'glaze_emerald' });
+      for (const y of [2.43, 6.03, 9.63]) k.wall('book-library-40', 'n', y, { lacquer: 'lac_forest' }); const l = k.at('side-donut', 43.1, 2.6, E, { lacquer: 'lac_plum' }); k.on(l, 'lamp-table-pleated', 0, 0, { glaze: 'glaze_emerald' });
       k.hang('art-gallery', 'w', 47.6, 5.7, { frame: 'brass' }); k.at('plant-fig-tree', 40.9, 1.6, 0, { pot: 'glaze_plum' });
     },
     dining(k) {
@@ -31,7 +31,7 @@ export default { id: 'maximal', n: 'Maximalist', blurb: 'Rich color, pattern and
       k.note('A tall scalloped bed facing the fire, a bench at its foot, and a reading corner in the bay with its own lamp.');
       k.at('rug-bloom', 46, 38.2, N, { size: { w: 132, d: 144 } }); k.wall('bed-king-scallop', 'n', 38.2, { fabric: 'velvet_emerald', bedding: 'bed_blush', sheets: 'bedding_white', accent: 'bed_clay' }); for (const y of [33.6, 42.8]) k.on(k.wall('night-drum', 'n', y, { lacquer: 'lac_plum', top: 'marble_green' }), 'lamp-table-pleated', 0, 0, { glaze: 'glaze_mustard' }); k.at('bench-bed-end', 43.5, 38.2, S, { fabric: 'vel_ruby', metal: M });
       const d = k.wall('dresser-tall-5', 'e', 46.4, { lacquer: 'lac_forest', top: 'marble_green' }); k.on(d, 'vase-trio', 0, 0, { one: 'glaze_plum', two: 'glaze_mustard', three: 'glaze_white' }); k.hang('mirror-arch', 'e', 43.2, 3.6, { frame: 'brass' });
-      const c = k.at('chair-wing', 41.3, 47.7, 185, { fabric: 'print_garden', trim: 'vel_saffron', wood: 'wood_dark' }); void c; k.at('ottoman-round', 41.2, 50.55, E, { fabric: 'vel_blush', wood: 'wood_dark' }); k.at('lamp-floor-orbs', 43.7, 47, E, { metal: M }); k.at('dog-bed-round', 39.8, 44.4, N, { fabric: 'teddy_white' });
+      const c = k.at('chair-wing', 41.3, 47.7, 185, { fabric: 'print_garden', trim: 'vel_saffron', wood: 'wood_dark' }); void c; k.at('ottoman-round', 41.2, 50.55, E, { fabric: 'vel_blush', wood: 'wood_dark' }); k.at('lamp-floor-orbs', 43.9, 51.1, E, { metal: M }); k.at('dog-bed-round', 39.8, 44.4, N, { fabric: 'teddy_white' });
     },
     bed2(k) {
       k.note('Guest room like a small hotel: cane bed, patterned rug, two lamps and a chair for the suitcase.');
@@ -46,7 +46,7 @@ export default { id: 'maximal', n: 'Maximalist', blurb: 'Rich color, pattern and
     bed4(k) {
       k.note('Music and movie den. A sofa bed for guests, records on the long wall, the cello and guitar in the corner.');
       k.at('rug-orbit', 6.4, 40.9, 0, { size: { w: 108, d: 108 } }); const s = k.wall('sofa-sleeper', 's', 40.9, { fabric: 'tweed_teal', wood: 'wood_dark' }); k.soft(s, 'pillow-mix', .6, .25, { one: 'cloth_plum', two: 'cloth_mustard', three: 'cloth_indigo' }); const t = k.at('coffee-capsule', 5.9, 40.9, N, { lacquer: 'lac_tomato' }); k.on(t, 'book-stack', 0, 0, { one: 'bk_mustard', top: 'bk_rust' });
-      const m = k.wall('media-pill-68', 'n', 41, { lacquer: 'lac_mustard', door: 'wood_walnut' }); k.on(m, 'tv-65', 0, .1); k.at('speaker-tower', 13, 44.7, S, { wood: 'wood_walnut' }); k.at('lamp-floor-orbs', 1, 36, E, { metal: M }); k.at('cello', 3.6, 44.8, 320); k.at('guitar-classical', 1.3, 45.1, 330, { top: 'wood_cherry' }); k.hang('art-gallery', 's', 40.9, 5, { frame: 'brass' });
+      const m = k.wall('media-pill-68', 'n', 41.5, { lacquer: 'lac_mustard', door: 'wood_walnut' }); k.on(m, 'tv-65', 0, .1); k.at('speaker-tower', 13, 45.2, S, { wood: 'wood_walnut' }); k.at('lamp-floor-orbs', 1, 36, E, { metal: M }); k.at('cello', 3.6, 44.8, 320); k.at('guitar-classical', 1.3, 45.1, 330, { top: 'wood_cherry' }); k.hang('art-gallery', 's', 40.9, 5, { frame: 'brass' });
     },
     lanai(k) {
       k.note('An outdoor living room at one end, a long table at the other, plants between.');
