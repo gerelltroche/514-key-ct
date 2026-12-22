@@ -5,11 +5,12 @@ Read this before changing anything.
 ## Layout
 
 - `house/` is the ledger: the text source of truth about the house. `house/README.md` indexes it and explains the provenance tags (Record, Seen, Guess). `house/data/house.json` is the same data in machine-readable form.
-- `app/` is the 3D viewer, a static site with no build step. Open `app/index.html` through any static server.
+- `app/` is the 3D viewer, a static site with no build step. `app/index.html` forwards to `app/v2/`, the live version. Read `tools/v2/OWNER.md` before changing it, and run `python3 tools/v2/offline.py` last, before every push that touches `app/`.
+  - The files below, with `app/classic.html`, are the first version. `data.js`, `data2.js` and `photos/` are used by both.
   - `app/scene.js`: geometry, materials, lighting, camera (three.js r128 from cdnjs).
   - `app/data.js`: the house itself: rooms, components, events, owners.
   - `app/data2.js`: findings, costs, upkeep, emergency cards.
-  - `app/ui.js` and `app/index.html`: panels, modes, navigation, styling.
+  - `app/ui.js` and `app/classic.html`: panels, modes, navigation, styling.
   - `app/photos/`: frames from the walkthrough videos.
 - `research/` holds background research.
 
@@ -21,7 +22,7 @@ Three agents work in parallel. Each owns files and stays out of the others'.
 |---|---|---|
 | Visuals | `visuals` | `app/scene.js` |
 | Facts | `facts` | `house/**`, `app/data.js`, `app/data2.js`, `app/photos/**` |
-| Product | `product` | `app/ui.js`, `app/index.html` |
+| Product | `product` | `app/ui.js`, `app/classic.html`, `app/index.html` |
 
 If your change needs a file you do not own, say so to the user and let that lane make it.
 
