@@ -98,12 +98,12 @@ def can(name, X, Y, ch, label, room, watts):
 def build(kit):
     global K, DOME, CAN
     K = kit; FU.K = kit; DOME = CAN = None
-    fan('fan_family', 28.5, 38, 12.5, 9.0, 'Ceiling fan with lights, bronze, family room', 'family', 'bronze_dark', 'wood_dark', 900)
+    fan('fan_family', 28.5, 35, 12.5, 9.0, 'Ceiling fan with lights, bronze, family room', 'family', 'bronze_dark', 'wood_dark', 900)
     fan('fan_primary', 45.3, 38.3, 9.5, 8.55, 'Ceiling fan with lights, primary bedroom', 'primary', 'nickel', 'trim_white', 480)
     b3 = fan('fan_bed3', 6.5, 26.8, 8, 7.3, 'Ceiling fan with lights, Bedroom 3 (position approximate)', 'bed3', 'nickel', 'trim_white', 420, spin=.5)
     f = K.link(b3.copy()); f.name = 'fan_bed4'; f.location = (6.9, 40.6, 0); K.tag(f, 'lights', 'Ceiling fan with lights, Bedroom 4 (position approximate)', 'ceil', room='bed4'); src('fan_bed4', 6.9, 40.6, 6.25, 420, .3)
     chandelier('chandelier_dining', 26, 6.8, 11, 5.95, 'Dining room chandelier, bronze, five arms', 'dining', 'bronze_dark', 420)
-    chandelier('chandelier_foyer', 35.8, 8.6, 12.5, 7.7, 'Foyer chandelier, brass, five arms', 'foyer', 'brass', 420, chain=False)
+    chandelier('chandelier_foyer', 35.85, 8.6, 12.5, 7.0, 'Foyer chandelier, brass, five arms', 'foyer', 'brass', 420, chain=False)
     pendant()
     vanity_bar('vanity_light_bath3', 40.35, 29.2, 7.05, 0, 4, 2.4, 'Bath 3 light bar', 'bath3', 190)
     vanity_bar('vanity_light_bath4', 19.4, 36.9, 7.05, -PI / 2, 4, 2.2, 'Bath 4 light bar', 'bath4', 190)

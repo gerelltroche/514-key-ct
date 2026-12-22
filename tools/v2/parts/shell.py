@@ -25,7 +25,12 @@ LEDGE = 8.5
 SHELF_END = 36.69  # the shelf runs to the side of the chimney chase (kitchen3.jpg)
 DOORS = ('door', 'sdoor', 'cdoor', 'xdoor', 'entry', 'gdoor', 'slider')
 EXT = ('win', 'obs', 'block', 'xdoor', 'entry', 'gdoor', 'slider')
-WELLS = [(x - 1, x + 1, 40.7, 44.3) for x in (23, 29, 35)]
+# Skylight wells: (x0, x1, y0, y1) of the slot at the ceiling, and (g0, g1) of the glass in the roof. skylights.jpg, kitchen3.jpg: narrow slots about 4:1,
+# their short ends flared up to a much shorter glass. Slot length and place are scaled from the photos (about +-0.7 ft); the glass is exterior.py's SKY.
+WELLS = [(x - 1, x + 1, 36.4, 44.6) for x in (23, 29, 35)]
+GLASS = (40.7, 44.3)
+FOYER = (5, 9.5, 12.2, 11.0)      # foyer ceiling: level across the front wall just above the transom (foyer.jpg), rising to the opening at the gallery (slope is an estimate)
+STUB = (54.25, 54.6, 24.2, 27.72) # wall the garden tub's right end stands against (tubbath.jpg); its thickness is a guess
 ENV = [tuple(p) for p in K.ENV]
 R = K.ROOMS
 
@@ -85,6 +90,7 @@ def _base(X, Y):
     """'wall', a room id, or 'out'. Openings are not applied here."""
     if not _in(X, Y, ENV): return 'out'
     if any(_in(X, Y, q) for q in SEGP): return 'wall'
+    if STUB[0] < X < STUB[1] and STUB[2] < Y < STUB[3]: return 'wall'
     for ax, m, (x0, x1, y0, y1) in STRIPS:
         if x0 < X < x1 and y0 < Y < y1:
             a, b = ((_zone0(m - .3, Y), _zone0(m + .3, Y)) if ax == 'x' else (_zone0(X, m - .3), _zone0(X, m + .3)))
@@ -128,7 +134,7 @@ def holes():
             t = round(k['arch'] - .3, 3); m = (a + b) / 2
             add(b=a + 1.5, h1=t); add(a=b - 1.5, h1=t); add(a=m - 2.1, b=m + 2.1, h1=t); add(a=m - 2.1, b=m + 2.1, h0=k['arch'], h1=8.5, arch=k['arch'])     # data.js says 9.2, but the ceiling meets this wall at 8.7
         else: add()
-        if k['c'] == 37.5 and k['k'] == 'door': add(a=a - .35, b=b + .35, h1=7.3, kind='recess', faces=(37.3, 38.1))
+        if k['c'] == 37.5 and k['k'] == 'door': add(a=max(a - .35, 30.2) if a > 30 else a - .35, b=b + .35, h1=7.3, kind='recess', faces=(37.3, 38.1))
     return _H
 
 def _cells_of_holes():
@@ -170,19 +176,26 @@ def _hole_cells():
 def _hole_at(X, Y): return [h for h in _hole_cells() if h['bb'][0] < X < h['bb'][1] and h['bb'][2] < Y < h['bb'][3] and _in(X, Y, h['poly'])]
 
 # ---------- ceilings ----------
-def _foyer_h(X, Y): return min(12.5, (K.roof_h(X, Y) or 99) - .9)
+def _foyer_h(X, Y): a, z0, b, z1 = FOYER; return min(z1, z0 + (z1 - z0) * (Y - a) / (b - a))
 def _ceil_of(room, X, Y):
     if room == 'primary':
         z = 8.5
         for poly, h in TRAY:
             if _in(X, Y, poly): z = h
         return z
-    if room in ('foyer', 'foyer2'): return _foyer_h(X, Y)      # the great room vault starts at the gallery line
+    if room == 'foyer': return _foyer_h(X, Y)
+    if room == 'foyer2': return 12.5                           # the great room vault starts at the gallery line
     return K.ceil_h(X, Y, R[room]['ch'])
 def _plane(f, X, Y, e=1e-4):
     z = f(X, Y); gx = (f(X + e, Y) - f(X - e, Y)) / (2 * e); gy = (f(X, Y + e) - f(X, Y - e)) / (2 * e)
     gx, gy = (0 if abs(v) < 1e-5 else v for v in (gx, gy)); return (gx, gy, z - gx * X - gy * Y)
-def _well(X, Y): return any(a < X < b and c < Y < d for a, b, c, d in WELLS)
+def _well(X, Y):
+    """Top of a skylight well over a plan point: 'open' under the glass, else the height function of a flared end; None outside the wells."""
+    for a, b, c, d in WELLS:
+        if a < X < b and c < Y < d:
+            if GLASS[0] < Y < GLASS[1]: return 'open'
+            y0, y1 = (c, GLASS[0]) if Y < GLASS[0] else (d, GLASS[1]); xm = (a + b) / 2; z0, z1 = K.ceil_h(xm, y0, 12.5), K.roof_h(xm, y1)
+            return lambda x, y: z0 + (z1 - z0) * (y - y0) / (y1 - y0)
 def _shelf(X, Y): return 36.9 < X and 18.5 < Y < SHELF_END and X < (39 if Y < 30.2 else 38.1)
 
 def column(X, Y):
@@ -193,16 +206,17 @@ def column(X, Y):
         if b == 'wall' and any(_in(X, Y, q) for q in SEGP): hs = [h for h in hs if h.get('seg')]
         hs = [h for h in hs if h['ext'] == (b == 'out')]
     if kind == 'room':
-        well = b == 'family' and _well(X, Y); fl = b
+        well = b == 'family' and _well(X, Y); fl = b; top = K.roof_h if well == 'open' else well or (lambda x, y: _ceil_of(b, x, y))
         if b == 'living' and any(p['room'] == 'foyer' and _in(X, Y, p['pts']) for p in PATCH): fl = 'foyer'
-        iv.append(dict(lo=0, hi=_plane(K.roof_h if well else (lambda x, y: _ceil_of(b, x, y)), X, Y), room=b, top='open' if well else 'ceil', floor=fl, bot='floor'))
+        iv.append(dict(lo=0, hi=_plane(top, X, Y), room=b, top='open' if well == 'open' else 'ceil', floor=fl, bot='floor'))
     elif hs:
         kind = 'hole'
         for h in hs:
             hi, top = h['hi'], 'head'
             if h['kind'] == 'open':
                 ch = 8.5 if 'bay' in h['rooms'] else 8 if 'primary' in h['rooms'] else max(R[r]['ch'] for r in h['rooms'])
-                if hi >= 12.5 or hi >= K.ceil_h(X, Y, ch) - .01: hi, top = _plane(lambda x, y: K.ceil_h(x, y, ch), X, Y), 'ceil'
+                if h['h']['c'] in (32.1, 39.35) and h['h']['d'] == 'Y': hi, top = _plane(_foyer_h, X, Y), 'ceil'      # level with the foyer ceiling
+                elif hi >= 12.5 or hi >= K.ceil_h(X, Y, ch) - .01: hi, top = _plane(lambda x, y: K.ceil_h(x, y, ch), X, Y), 'ceil'
             if not isinstance(hi, tuple): hi = (0, 0, hi)
             iv.append(dict(lo=h['lo'], hi=hi, room=h['room'], top=top, floor=h['room'], bot='floor' if h['lo'] == 0 else 'sill', hole=h))
     if _shelf(X, Y) and b != 'out':
@@ -218,7 +232,7 @@ def _creases():
     P = [(a, 0, c) for a, c in ((p, 9 + p * 1.5), (-p, 9 + 58 * p), (p, 9 - 30 * p), (-p, 9 + 61.1 * p), (-p, 9 + 21.5 * p), (p, 10.6 - 30.5 * p), (-p, 10.6 + 41.1 * p))]
     P += [(0, a, c) for a, c in ((p, 9 + 1.5 * p), (-p, 9 + 57.5 * p), (p, 9 - 23 * p))]
     out = []
-    for fn, extra in ((lambda x, y: K.ceil_h(x, y, 9), [9.9]), (lambda x, y: K.ceil_h(x, y, 11), [11.9]), (_foyer_h, [13.4]), (lambda x, y: K.ceil_h(x, y, 12.5) if x < 39.09 and y > 12.41 else None, [14.9, None])):
+    for fn, extra in ((lambda x, y: K.ceil_h(x, y, 9), [9.9]), (lambda x, y: K.ceil_h(x, y, 11), [11.9]), (lambda x, y: K.ceil_h(x, y, 12.5) if x < 39.09 and y > 12.41 else None, [14.9, None])):
         Q = P + [(0, 0, z) if z else (0, -.25, 11.9 + .25 * 46.3) for z in extra]
         for i in range(len(Q)):
             for j in range(i):
@@ -237,7 +251,8 @@ def _creases():
     return out
 
 # ---------- plan arrangement ----------
-def arrangement():
+def arrangement(grid=0):
+    """Triangles of the plan. grid > 0 also cuts it along lines that far apart (wall tops need short cells)."""
     pts, eds = [], []
     def poly(q, closed=True):
         i0 = len(pts); pts.extend(Vector((float(a), float(b))) for a, b in q); n = len(q)
@@ -249,9 +264,12 @@ def arrangement():
         for x in (r['x0'], r['x1']): poly([(x, r['y0'] - .35), (x, r['y1'] + .35)], False)
         for y in (r['y0'], r['y1']): poly([(r['x0'] - .35, y), (r['x1'] + .35, y)], False)
     for q in [p['pts'] for p in PATCH] + SEGP + [h['poly'] for h in _hole_cells()] + [q for q, _ in TRAY]: poly(q)
-    for w in WELLS: rect(*w)
+    for a, b, c, d in WELLS: rect(a, b, c, GLASS[0]); rect(a, b, *GLASS); rect(a, b, GLASS[1], d)
+    rect(*STUB)
     rect(36.9, 39, 18.5, 30.2); rect(36.9, 38.1, 30.2, SHELF_END); poly([(36.8, 29.2), (39.1, 29.2)], False)
     for c in _creases(): poly(c, False)
+    if grid:
+        for i in range(int(63 / grid)): t = -2.93 + i * grid; poly([(t, -2.5), (t, 52.5)], False); poly([(-.5, t), (59.5, t)], False)
     v, e, f, *_ = delaunay_2d_cdt(pts, eds, [], 0, 1e-4); cells = []
     for t in f:
         c = (v[t[0]] + v[t[1]] + v[t[2]]) / 3; t = list(t)
@@ -462,7 +480,11 @@ def _base_paths(runs):
     return [(rm, P) for rm, P in out if sum((b - a).length for a, b in zip(P, P[1:])) > .12]
 
 # ---------- tops of the walls, seen only when the roof and ceilings are lifted off ----------
-def _tops(v, cells, emap):
+def _tops():
+    """Each short piece of wall is capped at the ceiling of the rooms right beside it, and never closer than 0.3 ft to the top of the roof."""
+    v, cells = arrangement(1.1); emap = {}
+    for i, c in enumerate(cells):
+        for a, b in zip(c['t'], c['t'][1:] + c['t'][:1]): emap[a, b] = i
     memo, cap, out = {}, {}, []
     great = lambda q: K.ceil_h(min(39.05, max(20.1, q[0])), min(46.3, max(12.45, q[1])), 12.5)
     def hgt(z, q): return 8.5 if z == 'primary' else great(q) if z in ('shelf', 'kitchen', 'gallery', 'family') else _ceil_of(z, *q)
@@ -480,8 +502,8 @@ def _tops(v, cells, emap):
         iv = c['iv']
         if not (c['kind'] == 'wall' and not iv or c['kind'] == 'hole' and iv[-1]['top'] == 'head' and not iv[-1]['hole']['ext']): continue
         P = [v[j] for j in c['t']]; rs = set(around(c['c']))
-        for x in range(3): rs |= around(P[x].lerp(c['c'], .15)) | around(((P[x] + P[(x + 1) % 3]) / 2).lerp(c['c'], .15))
-        cap[i] = [max([hgt(z, p) for z in rs] or [8.0]) + .03 for p in P]; out.append([(p.x, p.y, q) for p, q in zip(P, cap[i])])
+        for x in range(3): rs |= around(P[x].lerp(c['c'], .5))
+        cap[i] = [min(max([hgt(z, p) for z in rs] or [8.0]) + .03, (K.roof_h(p.x, p.y) or 99) - .3) for p in P]; out.append([(p.x, p.y, q) for p, q in zip(P, cap[i])])
     for (a, b), i in emap.items():
         j = emap.get((b, a))
         if i not in cap or j is None: continue
@@ -517,7 +539,7 @@ def build(K_=None):
     for rm, polys in bb.items(): K.tag(_emit(f'baseboard_{rm}', polys, 'trim_white'), 'trim', f'{R[rm]["name"]} baseboard', 'shell', rm)
     # chair rail in the nook: from the dining opening round the corner to the gallery opening (kitchen2.jpg, foyer.jpg)
     K.tag(_emit('chair_rail', _moulding(CHAIR, RAIL, 2.99), 'trim_white'), 'trim', 'Chair rail in the nook', 'shell', 'kitchen')
-    K.tag(_emit('wall_tops', _tops(v, cells, emap), 'wall_paint'), 'framing', 'Top of an interior wall', 'shell')
+    K.tag(_emit('wall_tops', _tops(), 'wall_paint'), 'framing', 'Top of an interior wall', 'shell')
     n = len(ENV); grow = []
     for i in range(n):
         a, b, c = (Vector(ENV[(i + k) % n]) for k in (-1, 0, 1)); n0, n1 = (Vector(((q - p).y, -(q - p).x)).normalized() for p, q in ((a, b), (b, c)))
@@ -542,7 +564,7 @@ def check(plan=None):
             if abs(den) < 1e-9: continue
             t = (f0 - o.xy).dot(n) / den; p = o + d * t
             if t > 0 and h['bb'][0] - .02 < p.x < h['bb'][1] + .02 and h['bb'][2] - .02 < p.y < h['bb'][3] + .02 and h['lo'] - .03 < p.z < (_z(h['hi'], p) if isinstance(h['hi'], tuple) else h['hi']) + .03: return True
-        for a, b, c, e in WELLS:
+        for a, b, c, e in [(w[0], w[1], *GLASS) for w in WELLS]:
             for i in range(500):
                 p = o + d * (i * .1); r = K.roof_h(p.x, p.y)
                 if r is None or p.z > r - .06: break

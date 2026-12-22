@@ -455,10 +455,10 @@ def family():
     tag(put(K.join(o, 'ladder'), 21.25, 33.65, 0, PI / 2), 'wood ladder with throws', R)
     o = tv('tv', 3.5, 2.0, -.08, .02, .12) + [wbox('tv', s * 1.1 - .04, s * 1.1 + .04, -.35, .2, 0, .13, 'plastic_black', bevel=.01) for s in (-1, 1)]
     tag(put(K.join(o, 'tv_family'), 35.95, 39.4, 4.752, -PI / 2), 'television on the mantel', R)
-    o = [wbox('k', -.5, .5, -.6, .6, .25, 2.55, 'plastic_black', bevel=.012), wbox('k', -.48, .48, -.64, -.605, .3, 2.5, 'ceramic_white', bevel=.008), K.tube('k', [(.36, -.67, 1.2), (.36, -.67, 1.7)], .014, 'brass', res=4)] + [wbox('k', sx * .42 - .04, sx * .42 + .04, sy * .52 - .04, sy * .52 + .04, 0, .26, 'plastic_black') for sx in (-1, 1) for sy in (-1, 1)]
-    o += [vase('k', [(.02, 0), (.13, 0), (.2, .2), (.17, .45), (.1, .55), (.14, .68), (.11, .66)], 'ceramic_white', 22, -.12, -.1, 2.552), spray('k', -.12, -.1, 3.15, 7, 'leaf_green', L=.75, seed=12, spread=.6, ll=.17)]
-    tag(put(K.join(o, 'console'), NW - .64, 36.08, 0, -PI / 2), 'small black and cream cabinet with vase', R)
-    tag(put(art('art_fire', .92, 2.1, 'art_b'), NW, 36.08, 5.6, -PI / 2), 'framed abstract print', R); tag(put(art('art_shelf', 2.0, 1.55, 'art_a'), NW, 44.3, 4.9, -PI / 2), 'framed abstract print', R)
+    o = [wbox('k', -1.1, 1.1, -.6, .6, .25, 2.55, 'plastic_black', bevel=.03), wbox('k', -1.0, -.01, -.64, -.605, .3, 2.5, 'ceramic_white', bevel=.008), wbox('k', .01, 1.0, -.64, -.605, .3, 2.5, 'ceramic_white', bevel=.008), K.tube('k', [(-.12, -.67, 1.2), (-.12, -.67, 1.7)], .014, 'brass', res=4), K.tube('k', [(.12, -.67, 1.2), (.12, -.67, 1.7)], .014, 'brass', res=4)] + [wbox('k', sx * 1.0 - .04, sx * 1.0 + .04, sy * .52 - .04, sy * .52 + .04, 0, .26, 'plastic_black') for sx in (-1, 1) for sy in (-1, 1)]
+    o += [vase('k', [(.02, 0), (.13, 0), (.2, .2), (.17, .45), (.1, .55), (.14, .68), (.11, .66)], 'ceramic_white', 22, -.45, -.1, 2.552), spray('k', -.45, -.1, 3.15, 7, 'leaf_green', L=.75, seed=12, spread=.6, ll=.17)]
+    tag(put(K.join(o, 'console'), NW - .64, 35.1, 0, -PI / 2), 'small black and cream cabinet with vase', R)
+    tag(put(art('art_fire', 1.95, 2.7, 'art_d'), NW, 35.12, 5.55, -PI / 2), 'framed abstract print', R); tag(put(art('art_shelf', 2.0, 1.55, 'art_a'), NW, 44.3, 4.9, -PI / 2), 'framed abstract print', R)
     X = NW - .75; o = []                                                                # things on the built-in shelves
     for y in (43.45, 45.05): o += [wbox('s', X - .38, X + .4, y - .55, y + .55, 1.225, 1.95, 'fabric_floral', bevel=.03), wbox('s', X - .42, X + .44, y - .59, y + .59, 1.9, 2.08, 'fabric_floral', bevel=.02), wbox('s', X - .44, X - .41, y - .16, y + .16, 1.94, 2.02, 'wood_oak', bevel=.005)]
     fl = random.Random(6); V = []; F = []                                               # printed flowers on the box fronts

@@ -285,7 +285,8 @@ def build(K):
     sof = Acc(); SD = .47
     strips = [(-1.4, 21.4, -3.4, -2.72), (-1.4, -.72, -2.72, YS - .1), (20.62, 21.4, -2.72, -1.4), (20.62, EX0, -1.4, .48),
               (EX1, 57.9, -1.4, -.72), (56.42, 57.9, -.72, 23.1), (56.42, 61.0, 23.1, 23.48), (59.72, 61.0, 23.48, YN - .1), (XN - .25, 59.72, 51.62, YN - .1),
-              (-.72, XS + .25, 47.02, YS - .1), (XS + .1, XS + .4, YS - .1, 57.4), (XN - .4, XN - .1, YN - .1, 57.4), (XS + .4, XN - .4, 56.35, 57.4)]
+              (-.72, XS + .25, 47.02, YS - .1), (XS + .1, XS + .4, YS - .1, 57.4), (XN - .4, XN - .1, YN - .1, 57.4), (XS + .4, XN - .4, 56.35, 57.4),
+              (EX0 + .1, EX1 - .1, EYF + .1, -2.09)]   # last one: under the entry gable's rakes, back to the gable wall
     for i, st in enumerate(strips):
         alongy = (st[3] - st[2]) > (st[1] - st[0])
         for p, ps in FA:
@@ -297,6 +298,7 @@ def build(K):
         yb = .48 if x0 < 35 else -.72
         sof.poly([(x0, EYF + .1, 8.53), (x1, EYF + .1, 8.53), (x1, yb, 8.53), (x0, yb, 8.53)], [(EYF, x0), (EYF, x1), (yb, x1), (yb, x0)], (0, 0, -1))
         xc = EX0 if x0 < 35 else EX1; z1 = 9 + P * (yb + 1.5) - SD + .02
+        xa, xb = sorted((xc, x0 if x0 < 35 else x1)); sof.poly([(xa, -1.42, 8.53), (xb, -1.42, 8.53), (xb, yb, 8.53), (xa, yb, 8.53)], [(-1.42, xa), (-1.42, xb), (yb, xb), (yb, xa)], (0, 0, -1))   # out to the cheek, past the end of the fascia
         sof.poly([(xc, -1.4, 8.53), (xc, yb, 8.53), (xc, yb, z1)], [(-1.4, 0), (yb, 0), (yb, z1 - 8.53)], (-1 if x0 < 35 else 1, 0, 0))
     put(sof.obj('ext_soffit', 'soffit'), 'soffit', 'Soffit: white vented aluminum', 'roof')
 
@@ -340,8 +342,9 @@ def build(K):
         HO = []
         for c in K.CUTS:
             if c['k'] in ('gdoor', 'win', 'slider', 'block', 'obs', 'xdoor', 'entry'):
-                if c.get('arch') and c['c'] == 1.2: HO += [(c, 24, 28, 2, 6.4, None), (c, 24, 28, 6.7, 8.8, 6.7)]
-                elif c.get('arch') and c['c'] == 0: HO += [(c, 43.4, 44.9, 2, 6.7, None), (c, 45.5, 49.7, 2, 6.7, None), (c, 50.3, 51.8, 2, 6.7, None), (c, 45.5, 49.7, 7, 9.2, 7)]
+                a_, b_, h_, ar_ = c['a'], c['b'], c['h0'], c.get('arch'); m_ = (a_ + b_) / 2
+                if ar_ and c['k'] == 'win' and c['c'] > .5: HO += [(c, a_, b_, h_, ar_ - .3, None), (c, a_, b_, ar_, c['h1'], ar_)]
+                elif ar_ and c['k'] == 'win': HO += [(c, a_, a_ + 1.5, h_, ar_ - .3, None), (c, m_ - 2.1, m_ + 2.1, h_, ar_ - .3, None), (c, b_ - 1.5, b_, h_, ar_ - .3, None), (c, m_ - 2.1, m_ + 2.1, ar_, c['h1'], ar_)]
                 else: HO.append((c, c['a'], c['b'], c['h0'], c['h1'], c.get('arch')))
     walls, wallsR, rev, sills, bands, frieze = Acc(), Acc(), Acc(), [], [], []
     ENV = K.ENV; n = len(ENV)
@@ -378,7 +381,7 @@ def build(K):
         a, b = PO[i], PO[(i + 1) % n]; d = (b - a).normalized(); L = (b - a).length; nn = N[i]; e0 = Vector(ENV[i]); shift = (e0 - a).dot(d)
         conv = [False, False]
         for k, (p, q) in enumerate(((i - 1, i), (i, (i + 1) % n))):
-            da = (PO[(p + 1) % n] - PO[p]).normalized(); db = (PO[(q + 1) % n] - PO[q]).normalized(); cr = da.x * db.y - da.y * db.x; cc = N[p].dot(db) < 0; conv[k] = cc and abs(cr) > .5
+            da = (PO[(p + 1) % n] - PO[p]).normalized(); db = (PO[(q + 1) % n] - PO[q]).normalized(); cr = da.x * db.y - da.y * db.x; cc = N[p].dot(db) < 0; conv[k] = cc and abs(N[p].dot(N[q])) < .1   # square corners only: they get the rounded piece below, the bay's angled ones meet edge to edge
         s0, s1 = (R if conv[0] else 0), (L - R if conv[1] else L)
         fn = lambda s, z, a=a, d=d: (a.x + d.x * s, a.y + d.y * s, z)
         nv = (nn.x, nn.y, 0); base = per
@@ -391,17 +394,20 @@ def build(K):
         pts = [s0 + (s1 - s0) * k / 200 for k in range(201)]; prof = [(s, ztop(s)) for s in pts]
         if mid.y > 46.9: prof = [(s, 9.08 if XS + .35 < (a + d * s).x < XN - .35 else z) for s, z in prof]
         if i in (3, 4, 5) or (32.5 < mid.x < 39 and mid.y < 5): prof = [(s, 9.72) for s, _ in prof]
+        elif -1 < mid.y < 5: prof = [(s, min(z, 9.72)) for s, z in prof]   # beside the entry: what is above this is inside the portico roof
         keep = [prof[0]]
         for k in range(1, 200):
             (x0, z0), (x1, z1), (x2, z2) = keep[-1], prof[k], prof[k + 1]
             if abs((z1 - z0) / (x1 - x0) - (z2 - z1) / (x2 - x1)) > 1e-4: keep.append(prof[k])
-        keep.append(prof[-1]); SPL = 8.98
+        keep.append(prof[-1]); SPL = 9.1
         hl = []
         for c, x0, x1, h0, h1, ar in hs:
             living = ar is not None and abs(c['c']) < .01
-            top_z = 8.62 if living else h1   # the eave of the model is lower than this arch: hold the stucco opening just under the soffit
+            top_z = min(h1, 8.62) if living else h1   # the eave of the model is lower than this arch: never cut the stucco above the soffit
             hl.append((c, hole_loop(x0, x1, max(h0, -.02), top_z, ar), (x0, x1, max(h0, -.02), top_z, ar)))
         tall = max([max(z for _, z in l) for _, l, _ in hl] + [0]); split = SPL if tall < SPL else tall + .02
+        if max(z for _, z in keep) < 9.8: split = 99   # low walls stay in one piece up to the soffit: a thin strip above the cut gets no lightmap of its own and bakes as a flat, wrong shade
+        dz = -.0005 * (2 if i == n - 1 else i % 2)   # keeps the upper walls apart at the corners, so each is one broad face with its own lightmap
         kx = []   # the top profile with the points where it crosses the split height
         for k, (s_, z_) in enumerate(keep):
             if k and (keep[k - 1][1] - split) * (z_ - split) < -1e-9: ps, pq = keep[k - 1]; kx.append((ps + (s_ - ps) * (split - pq) / (z_ - pq), split))
@@ -415,7 +421,7 @@ def build(K):
             (sa, za), (sb, zb) = kx[k - 1], kx[k]
             if max(za, zb) < split + .01 or sb - sa < 1e-4: continue
             q = [(sa, split), (sb, split)] + ([(sb, zb)] if zb > split + 1e-4 else []) + ([(sa, za)] if za > split + 1e-4 else [])
-            wallsR.poly([fn(*v) for v in q], [(base + v[0], v[1]) for v in q], nv)
+            wallsR.poly([fn(v[0], v[1] + dz) for v in q], [(base + v[0], v[1]) for v in q], nv)
         # rounded stucco corner to the next wall
         if conv[1]:
             nx = N[(i + 1) % n]; ctr = b - (nn + nx) * R if abs(nn.dot(nx)) < .1 else None
@@ -423,6 +429,7 @@ def build(K):
                 m = 4; arc = [ctr + (nn * math.cos(t) + nx * math.sin(t)) * R for t in [math.pi / 2 * k / m for k in range(m + 1)]]
                 for A, zlo, zhi in ((walls, GRADE, min(split, keep[-1][1])), (wallsR, split, keep[-1][1])):
                     if zhi > zlo + .02:
+                        if A is wallsR: zlo -= .0015; zhi -= .0015
                         for k in range(m): A.poly([(*arc[k], zlo), (*arc[k + 1], zlo), (*arc[k + 1], zhi), (*arc[k], zhi)], [(base + L - R + .02 * k, zlo), (base + L - R + .02 * (k + 1), zlo), (base + L - R + .02 * (k + 1), zhi), (base + L - R + .02 * k, zhi)], (*(nn + nx), 0))
         # cap between the outer face and the interior wall: no light leaks, and a clean top when the roof is lifted
         ia, ib = off(i, .02), off((i + 1) % n, .02)
@@ -504,7 +511,12 @@ def build(K):
         return slab(lambda s, zz, y=y: (s, y, zz), FN, [(x0, z(x0)), (x0, z(x0) - wd), (xa, za - SD + .03 - wd), (x1, z(x1) - wd), (x1, z(x1)), (xa, za - SD + .03)], [], 0, .06, 'fascia_gray')
     fr.append(rake(-2.75, -.7, 20.6, 10, 9 + P * 11.5, P, t))
     fr.append(rake(-2.1, 31.33, 40.27, 35.8, ERZ, EP, .6))
-    fr.append(slab(lambda s, z: (s, .45, z), FN, [(20.67, 8.93), (31.3, 8.93), (31.3, 9.36), (20.67, 9.36)], [], 0, .05, 'fascia_gray'))
+    # the wide board over the dining window (front.jpg). The arch of the model reaches almost to the soffit, so the board stops behind the raised band round the arch
+    zb = 8.4; top_a = [(*sorted((b[0](b[4][0], 0)[0], b[0](b[4][1], 0)[0])), *b[4][2:]) for b in bands if b[3]['k'] == 'win' and b[3]['c'] > .5 and b[4][4] is not None]; cut = []
+    for x0, x1, h0, h1, ar in top_a:
+        rx, ry = (x1 - x0) / 2 + BW * .6, h1 - ar + BW * .6
+        if ar + ry > zb: t0 = math.asin((zb - ar) / ry); cut = [((x0 + x1) / 2 - rx * math.cos(a), ar + ry * math.sin(a)) for a in [t0 + (math.pi - 2 * t0) * k / 24 for k in range(25)]]
+    fr.append(slab(lambda s, z: (s, .45, z), FN, [(20.67, zb)] + cut + [(31.3, zb), (31.3, 9.36), (20.67, 9.36)], [], 0, .05, 'fascia_gray'))
     put(K.join(fr, 'ext_frieze'), 'xpaint', 'Frieze boards under the eaves, painted gray', 'roof')
 
     # ================= lanai side gables =================
@@ -512,7 +524,10 @@ def build(K):
     for x, s, yb in ((XS + .3, -1, 47.05), (XN - .3, 1, 51.65)):
         zt = lambda y: 9 + P * (57.5 - y) - SD + .05
         zl = 8.32   # sits on the pool part's end wall
-        for xx, nx in ((x, s), (x - s * .4, -s)): A.poly([(xx, yb, zl), (xx, 57.28, zl), (xx, 57.28, zt(57.28)), (xx, yb, zt(yb))], [(yb, zl), (57.28, zl), (57.28, zt(57.28)), (yb, zt(yb))], (nx, 0, 0))
+        q = [(yb, zl), (57.28, zl), (57.28, zt(57.28)), (yb, zt(yb))]; A.poly([(x - s * .4, *v) for v in q], q, (-s, 0, 0))
+        # the outside is one face from the roof down over that end wall to the screen frame, so no line shows where the two parts meet
+        q = [(yb, 7.59), (56.77, 7.59), (56.77, 7.74), (57.28, 7.74), (57.28, zt(57.28)), (yb, zt(yb))]; A.poly([(x, *v) for v in q], q, (s, 0, 0))
+        A.poly([(x, yb, 7.59), (x, 56.77, 7.59), (x - s * .05, 56.77, 7.59), (x - s * .05, yb, 7.59)], [(yb, 0), (56.77, 0), (56.77, .05), (yb, .05)], (0, 0, -1))
         A.poly([(x, yb, zl), (x, 57.28, zl), (x - s * .4, 57.28, zl), (x - s * .4, yb, zl)], [(yb, 0), (57.3, 0), (57.3, .4), (yb, .4)], (0, 0, -1))
     put(A.obj('ext_lanai_gables', 'stucco_white'), 'stucco', 'Stucco gable over the lanai end', 'roof', 'exterior')
 
@@ -574,7 +589,7 @@ def build(K):
         bm_, o = 'black_metal', []; c = y - .42
         o.append(K.cyl('bp', x, y - .035, z + .1, .07, .17, bm_, n=24, bevel=.012, axis='Y'))
         o.append(K.tube('arm', [(x, y - .05, z + .16), (x, y - .2, z + .3), (x, c, z + .32), (x, c, z + .22)], .022, bm_, bend=1))
-        o.append(lathe('hood', x, c, [(0, z + .27), (.03, z + .26), (.035, z + .22), (.09, z + .2), (.2, z + .11), (.215, z + .095), (.2, z + .085), (0, z + .085)], bm_, 24))
+        o.append(lathe('hood', x, c, [(0, z + .085), (.2, z + .085), (.215, z + .095), (.2, z + .11), (.09, z + .2), (.035, z + .22), (.03, z + .26), (0, z + .27)], bm_, 24))
         for k in range(6):
             a = math.pi / 3 * k; px, py = x + .165 * math.cos(a), c + .165 * math.sin(a); o.append(K.cyl('rod', px, py, z - .3, z + .09, .012, bm_, n=8))
         o.append(lathe('foot', x, c, [(0, z - .37), (.03, z - .36), (.05, z - .335), (.19, z - .32), (.195, z - .3), (.17, z - .29), (0, z - .29)], bm_, 24))

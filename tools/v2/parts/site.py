@@ -487,11 +487,11 @@ def inst(me, name, label, places, comp=None):
         o = K.link(bpy.data.objects.new(f'{name}{i}', me)); o.location = (x, y, zdry(x, y)); o.scale = (s, s, s); o.rotation_euler = (0, 0, rot); T(o, comp, label)
 def planting():
     r = random.Random(11); z = zdry; B = Buf()
-    # tall clipped hedges either side of the garage door
-    for x0, x1, y0, y1, zt in ((-2.0, .55, -5.2, -3.35, 5.15), (19.5, 23.1, -4.45, -3.15, 4.7)):
+    # tall clipped hedges either side of the garage door. The right one ends about where the cornice return above it ends, clear of the dining window (front.jpg)
+    for x0, x1, y0, y1, zt in ((-2.0, .55, -5.2, -3.35, 5.15), (19.1, 21.35, -4.45, -3.15, 4.7)):
         g = z((x0 + x1) / 2, y0) + .1; hedge(B, r, x0, x1, y0, y1, g, zt, 34, .2, .6)
         for k in range(5): p = Vector((x0 + (x1 - x0) * (.2 + .15 * k), (y0 + y1) / 2 + .2 * (-1) ** k, g - .2)); B.limb([p, p + Vector((r.uniform(-.2, .2), 0, 1.0))], [.075, .05], 'bark_oak', 5, False)
-    hedge(B, r, 40.0, 55.6, -3.7, -2.1, z(48, -3) + .08, 1.9, 24, .2, .1, 'xXyYt'); T(B.obj('hedges'), None, 'Clipped hedge')
+    hedge(B, r, 40.0, 55.6, -3.7, -2.1, z(48, -3) + .08, 1.5, 24, .2, .1, 'xXyYt'); T(B.obj('hedges'), None, 'Clipped hedge')
     B = Buf(); hedge(B, r, 65.3, 67.4, -21.5, 12.2, -.9, 2.9, 15, .25, .1); T(B.obj('hedge_north'), None, 'Hedge along the north lot line (size approximate)')
     inst(shrub(), 'shrub', 'Foundation shrub (type approximate)', [(25, -1.6, 1.0, 0), (27.6, -1.3, .85, 1), (30.2, -1.6, 1.0, 2), (57.6, -2.6, 1.05, 3), (58, .4, .8, 4)])
     tf = [(24 + 1.0 * i, -3.9 + .12 * (i % 2)) for i in range(9)] + [(40 + 1.35 * i, -4.85 + .1 * (i % 3)) for i in range(12)] + [(43 + 4.7 * cos(a * .449), -17.4 + 3.75 * sin(a * .449)) for a in range(14)]

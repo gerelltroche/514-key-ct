@@ -10,8 +10,8 @@ K = None
 
 # Arched fronts: lower lights [a, b, h0, h1] and the half-round (centre, rx, spring, ry).
 ARCHED = {
-    'dining': dict(c=1.2, lights=[(24, 28, 2, 6.4)], arch=(26, 2.0, 6.7, 2.1)),
-    'living': dict(c=0, lights=[(43.4, 44.9, 2, 6.7), (45.5, 49.7, 2, 6.7), (50.3, 51.8, 2, 6.7)], arch=(47.6, 2.1, 7.0, 1.5)),
+    'dining': dict(c=1.2, lights=[(24, 28, 1, 6.4)], arch=(26, 2.0, 6.7, 2.1)),
+    'living': dict(c=0, lights=[(43.4, 44.9, 1, 6.7), (45.5, 49.7, 1, 6.7), (50.3, 51.8, 1, 6.7)], arch=(47.6, 2.1, 7.0, 1.5)),
     'entry': dict(c=5, lights=[(33.4, 38.3, 0, 6.85)], arch=(35.85, 2.45, 6.9, 2.1)),
 }
 JT, LT, DH = .06, .115, 6.8      # jamb thickness, leaf thickness, cut height
@@ -307,7 +307,7 @@ def entry_leaf(w, s, active, shade, top):
     return g.mesh('entry_leaf')
 
 def bedrooms_and_baths():
-    mini = dict(pitch=.07, slat=.083); BL = {'Bedroom 3 window': ('bed3', 52), 'Bedroom 4 window': ('bed4', 24), 'Bedroom 4 rear window (from the scan)': ('bed4', 24), 'Bedroom 2 window': ('bed2', 16)}
+    mini = dict(pitch=.07, slat=.083); BL = {'Bedroom 3 window': ('bed3', 52), 'Bedroom 4 rear window (from the scan)': ('bed4', 24), 'Bedroom 2 window': ('bed2', 16)}
     for i, k in enumerate(K.CUTS):
         n = k.get('n', '')
         if k['k'] not in ('win', 'obs', 'block') or k.get('arch'): continue
@@ -315,9 +315,9 @@ def bedrooms_and_baths():
         if k['k'] == 'win':
             if n in BL: window(f'win_{i}', n, p, ang, w, k['h0'], k['h1'], BL[n][0], bl=dict(mini, tilt=BL[n][1]))
             else: window(f'win_{i}', n, p, ang, w, k['h0'], k['h1'], 'bay', twin=w > 3.6)      # rear.jpg: a pair of units, no blinds
-        elif k['k'] == 'obs': window(f'win_{i}', n, p, ang, w, k['h0'], k['h1'], 'showerA', 'glass_obscure', bl=dict(pitch=.095, slat=.11, tilt=8, drop=.33))
+        elif k['k'] == 'obs': window(f'win_{i}', n, p, ang, w, k['h0'], k['h1'], 'showerA', 'glass_obscure_leaf', bl=dict(pitch=.095, slat=.11, tilt=8, drop=.33))
         else:
-            g = G(); nx, nz = 7, 8; d1, d0 = -.27, -.57; m = .028; pw, ph = (w - m) / nx, (h - m) / nz
+            g = G(); nx, nz = 7, 9; d1, d0 = -.27, -.57; m = .028; pw, ph = (w - m) / nx, (h - m) / nz
             for j in range(nz + 1): g.box(-w / 2, w / 2, d0 + .03, d1 - .03, j * ph, j * ph + m, 'trim_white', 0)
             for q in range(nx + 1):
                 for j in range(nz): g.box(-w / 2 + q * pw, -w / 2 + q * pw + m, d0 + .032, d1 - .032, j * ph + m, (j + 1) * ph, 'trim_white', 0)
@@ -330,7 +330,7 @@ def bedrooms_and_baths():
     ang += 0 if K.inside(*pt(p, ang, 0, .3)) else math.pi; window('win_bay_angle', e['n'], p, ang, e['b'] - e['a'], e['h0'], e['h1'], 'bay')
 
 def slider():
-    k = next(q for q in K.CUTS if q['k'] == 'slider'); p, ang = frame_of(k); w, h = k['b'] - k['a'], k['h1']; g = G(); m = 'frame_alu'; a, b = -w / 2, w / 2; T = .1
+    k = next(q for q in K.CUTS if q['k'] == 'slider'); p, ang = frame_of(k); p_ = p; w, h = k['b'] - k['a'], k['h1']; g = G(); m = 'frame_alu'; a, b = -w / 2, w / 2; T = .1
     g.box(a, a + T, -.62, -.14, 0, h, m, .008); g.box(b - T, b, -.62, -.14, 0, h, m, .008); g.box(a + T, b - T, -.62, -.14, h - T, h, m, .008); g.box(a + T, b - T, -.64, -.12, -.015, .035, m, .01)
     D = (-.51, -.38, -.25); A, B = a + T - .02, b - T + .02
     for d in D: g.box(a + T, b - T, d - .006, d + .006, .035, .06, m, 0)
@@ -349,6 +349,24 @@ def slider():
     for e, s in ((a - .5, -1), (b + .5, 1)): g.rod([(e, .24, z), (e + s * .03, .24, z), (e + s * .05, .24, z), (e + s * .1, .24, z), (e + s * .14, .24, z), (e + s * .155, .24, z)], [.045, .045, .03, .062, .045, .012], 'bronze_dark', 12)
     for e in (a - .25, 0, b + .25): g.rod([(e, .002, z - .03), (e, .02, z - .03)], .06, 'bronze_dark', 12); g.rod([(e, .015, z - .03), (e, .2, z - .05), (e, .24, z - .045)], .016, 'bronze_dark', 8)
     K.tag(put('curtain_rod', g, (*p, 0), ang), None, 'Curtain rod', 'furn', 'family')
+    # grey-blue drapes stacked inside the opening at both sides (kitchen3.jpg, family2.jpg, fireplace.jpg), about 1 ft each; folds hang from a slim track
+    g = G(); nf = 6; n = nf * 12; ztop = h - .05; g.box(a + .01, b - .01, -.045, .045, h - .05, h - .012, 'trim_white', .006)
+    for s0 in (a + .03, b - .03 - 1.0):
+        V = []; rows = (ztop, ztop - .5, 3.4, .06)
+        for side in (1, -1):
+            for z in rows:
+                k = (z - .06) / ztop
+                for i in range(n + 1):
+                    t = i / n; p = 2 * math.pi * nf * t; dy = .072 * math.sin(p + .25 * math.sin(3.1 * t * 6 + z)) * (1 - .12 * k); u = s0 + t + .012 * math.sin(2 * p) * (1 - k)
+                    V.append((u, dy + side * .006, z))
+        m0 = n + 1; q = m0 * len(rows); F = []
+        for r in range(len(rows) - 1):
+            for i in range(n): c = (r * m0 + i, r * m0 + i + 1, (r + 1) * m0 + i + 1, (r + 1) * m0 + i); F += [c[::-1], tuple(v + q for v in c)]
+        for r in range(len(rows) - 1):
+            for i in (0, n): x = r * m0 + i; F.append((x, x + m0, x + m0 + q, x + q))
+        for i in range(n): F += [(i, i + 1, i + 1 + q, i + q), (3 * m0 + i, 3 * m0 + i + 1, 3 * m0 + i + 1 + q, 3 * m0 + i + q)]
+        g.add(V, F, 'fabric_drape_blue', fix=True)
+    K.tag(put('slider_drapes', g, (*p_, 0), ang), None, 'Grey-blue drapes stacked at the sides of the sliders', 'furn', 'family')
 
 def exterior_doors():
     for i, k in enumerate(q for q in K.CUTS if q['k'] == 'xdoor'):
@@ -377,7 +395,7 @@ def faces(k):
 def interior():
     # data.js name -> object name, room, hinge jamb, swing side, radians open. Follows data.js unless a photo shows otherwise.
     R = math.pi / 2
-    S = {'Hall closet door': ('d_hall1', 'gallery', 'b', -1, 0), 'Second hall closet door': ('d_hall2', 'gallery', 'b', -1, 0),      # foyer.jpg: knuckles on the gallery side, west edge
+    S = {'Hall closet door': ('d_hall1', 'gallery', 'b', -1, 0),      # foyer.jpg: knuckles on the gallery side, west edge
          'Bath 3 door': ('d_bath3', 'bath3', 'a', 1, R), 'Primary bedroom door': ('d_primary', 'primary', 'a', 1, R),
          'Closet door (shower bath side)': ('d_wic_b', 'wic', 'a', 1, R), 'Toilet room door (room not scanned)': ('d_toilet', 'tubbathA', 'a', 1, 0),
          'Closet door (tub bath side)': ('d_wic_a', 'wic', 'b', 1, 1.9),                                                              # wic.jpg: leaf stands inside the closet on the north jamb

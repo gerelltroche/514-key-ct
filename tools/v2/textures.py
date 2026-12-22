@@ -189,6 +189,22 @@ def t_leather(s):
     d, i, n = s.cells(.022, 2, .95, du=.004 * s.noise(10, 40), dv=.004 * s.noise(10, 40)); e = d[..., 1] - d[..., 0]; g = ss(0, .006, e); w = s.noise(.8, 5, .8)
     save('leather', s, (.8 + .2 * g) * (1 + .07 * w), .0011 * g + .0006 * np.sqrt(np.clip(1 - d[..., 0] / .02, 0, 1)) + .001 * s.noise(1, 6), .5 - .06 * w + .1 * (1 - g), (30, 50, 8), .5, .8)
 
+@gen(1024, 1024, 2, 2)
+def t_leafglass(s):
+    """Obscure window glass of the primary shower (shower.jpg): raised curling leaves, some with a midrib, and small beads on a finely rippled ground."""
+    h = np.zeros((s.h, s.w)); r = s.rng; g = .0016 * s.noise(2, 7, 0, .45, 1.6) + .0005 * s.noise(10, 30, 0, .4, 2)
+    def near(x, y, R):
+        du = (s.U - x + s.tw / 2) % s.tw - s.tw / 2; dv = (s.V - y + s.th / 2) % s.th - s.th / 2; return du, dv
+    n = 8
+    for i in range(n * n):
+        x, y = ((i % n + .5 + r.uniform(-.38, .38)) / n * s.tw, (i // n + .5 + r.uniform(-.38, .38)) / n * s.th); du, dv = near(x, y, .3); a = r.uniform(0, TAU)
+        for k in range(r.integers(1, 3)):                                  # one or two leaves from the same stem
+            b = a + k * r.uniform(.7, 1.3); L, W, c = r.uniform(.1, .19), r.uniform(.022, .042), r.uniform(-3.2, 3.2); p = du * np.cos(b) + dv * np.sin(b); q = -du * np.sin(b) + dv * np.cos(b) - c * p * p
+            t = np.clip(p / L, 0, 1); w = W * np.sin(np.pi * t ** .75) + 1e-6; m = ((p > 0) & (p < L)); e = abs(q) / w
+            h = np.maximum(h, m * (.011 * np.exp(-((e - .8) / .22) ** 2) + .008 * np.exp(-(q / .004) ** 2) * (t < .85)) * np.sin(np.pi * t) ** .4)     # rolled rim and midrib
+    for _ in range(110): du, dv = near(*(r.random(2) * 2), .05); q = r.uniform(.006, .013); h = np.maximum(h, .007 * np.exp(-((du ** 2 + (dv * r.uniform(.7, 1.4)) ** 2) / q ** 2) ** 1.5))
+    h = s.blur(h, .0016); l = np.clip(h / .007, 0, 1); save('leafglass', s, .56 + .34 * l - .04 * np.tanh(g / .0016), h + g, .3 - .12 * l, (60, 120, 14), 1.6)
+
 # ---------- exterior surfaces ----------
 @gen(1024, 1024, 8, 8)
 def t_slab(s):
@@ -406,6 +422,7 @@ def mats():
         elif want: d['color'] = want
         d.update(kw)
     for k, st in (('floor_tile', 'tile16'), ('floor_tile_bath', 'tilebath'), ('garage_slab', 'slab'), ('shingle', 'shingle'), ('driveway', 'concrete'), ('pool_deck', 'kooldeck'), ('asphalt', 'asphalt'), ('lawn', 'grass'), ('mulch', 'mulch'), ('pool_plaster', 'plaster'), ('pool_tile', 'waterline'), ('quartz', 'quartz'), ('subway', 'subway'), ('subway_bath4x4', 'tile4'), ('tile_fireplace', 'fptile'), ('wood_oak', 'oak'), ('wood_walnut', 'walnut'), ('wood_dark', 'darkwood'), ('rug_diamond', 'rug_diamond'), ('rug_persian', 'rug_persian'), ('rug_faded', 'rug_faded'), ('art_a', 'art_a'), ('art_b', 'art_b'), ('art_c', 'art_c'), ('art_d', 'art_d')): put(k, st)
+    put('glass_obscure_leaf', 'leafglass', rough=.3, transmission=1, ior=1.45)
     for k, st, w in (('wall_paint', 'paint', '#c6cbc5'), ('ceiling', 'ceiling', '#e7e6e0'), ('carpet_brown', 'carpet', '#6a5b4c'), ('stucco_white', 'stucco', '#e6e7e3'), ('stucco_gray', 'stucco', '#a5abb0'), ('soffit', 'soffit', '#dcdcd7'), ('fabric_cream', 'linen', '#dcd6ca'), ('fabric_gray', 'linen', '#b3b2ae'), ('fabric_charcoal', 'linen', '#55504c'), ('fabric_taupe', 'linen', '#a0968a'), ('fabric_blue', 'linen', '#5d7488'), ('bedding_white', 'linen', '#e4e2dc'), ('leather_brown', 'leather', '#5a4236'), ('bark_palm', 'bark', '#8d7a63'), ('bark_oak', 'bark', '#6a5b4c'), ('neighbor_wall', 'stucco', '#cdbfab'), ('neighbor_roof', 'shingle', '#5b5550'), ('drywall_raw_yellow', 'paint', '#d3bb86')): put(k, st, w)
     for k, w in (('trim_white', '#e9e8e3'), ('door_white', '#e8e7e2'), ('fence_vinyl', '#e9e9e6'), ('cage_white', '#e8e9e9'), ('appliance_white', '#e8e9e7'), ('porcelain', '#ebe9e3'), ('tile_band_beige', '#d9c7a6')): put(k, want=w)
     S = lambda kind, i, st=None, w=None, **kw: put(f'swap_{kind}_{i}', st, w, **kw)

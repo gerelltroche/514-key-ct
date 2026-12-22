@@ -105,7 +105,7 @@ def standin(K):
         o = pl if i == 0 else K.link(pl.copy()); o.location = (i * 4.2, -3.5 if i * 4.2 > 20 else -5, -.4); o['g'] = 'site'
 
 # ------------------------------------------------------------------ prep
-CLEAR = {'glass_clear', 'glass_obscure', 'glass_block', 'glass_smoke', 'water', 'screen_mesh', 'curtain_sheer'}
+CLEAR = {'glass_clear', 'glass_obscure', 'glass_obscure_leaf', 'glass_block', 'glass_smoke', 'water', 'screen_mesh', 'curtain_sheer'}
 THIN_LIGHT = CLEAR | {'bulb_glow', 'screen_off', 'screen_ui', 'mirror', 'ember'}
 def in_house(K, x, y): return K.inside(x, y) or K.inside(x + .3, y) or K.inside(x - .3, y) or K.inside(x, y + .3) or K.inside(x, y - .3)
 OUTMATS = ('stucco', 'fascia', 'soffit', 'shingle', 'driveway', 'pool', 'asphalt', 'lawn', 'mulch', 'fence', 'cage', 'coping', 'neighbor')
@@ -329,7 +329,7 @@ def avg_tex(K, n):
                 from PIL import Image; v = np.asarray(Image.open(p).convert('RGB').resize((128, 128), 4)) / 255.; _avg[t] = np.where(v <= .04045, v / 12.92, ((v + .055) / 1.055) ** 2.4).mean((0, 1))
         c = c * _avg[t]
     return c
-THROUGH = {'glass_clear': (.94, 0, 0), 'glass_obscure': (.86, 0, 0), 'glass_block': (.86, .04, 0), 'glass_smoke': (.5, .05, 0), 'water': (.85, 0, 0), 'screen_mesh': (.74, .1, 0), 'curtain_sheer': (.4, .2, .35), 'lamp_shade': (.15, .25, .55), 'glass_bell_lit': (.25, .15, .5), 'bulb_glow': (.95, 0, 0)}  # transparent, diffuse, translucent, per surface
+THROUGH = {'glass_clear': (.94, 0, 0), 'glass_obscure': (.86, 0, 0), 'glass_obscure_leaf': (.8, 0, 0), 'glass_block': (.86, .04, 0), 'glass_smoke': (.5, .05, 0), 'water': (.85, 0, 0), 'screen_mesh': (.74, .1, 0), 'curtain_sheer': (.4, .2, .35), 'lamp_shade': (.15, .25, .55), 'glass_bell_lit': (.25, .15, .5), 'bulb_glow': (.95, 0, 0)}  # transparent, diffuse, translucent, per surface
 def bake_mat(K, n):
     import bpy
     m = bpy.data.materials.new('B_' + n); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links

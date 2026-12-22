@@ -116,6 +116,9 @@ def air_handler(K):
     g.at(t @ face(0, -.28, 1, 0)); g.text('label_white', 'CLEAN COMFORT', .13, .23, .115, .002); g.text('label_white', 'INDOOR AIR ESSENTIALS', .13, .12, .062, .002); g.put('label_white', [(-.66, .1, .001), (-.5, .1, .001), (-.5, .32, .001), (-.66, .32, .001)], [(0, 1, 2, 3)])
     g.done('filter_box', 'ah', 'Clean Comfort air filter in its box', room='garage')
 
+    # airhandler.jpg: bare, patched gray pier standing between the air handler and the laundry door
+    K.tag(K.box('garage_pier', 13.12, 14.3, 16.5, 17.5, 0, 9.0, 'garage_slab', bevel=.02), 'framing', 'Unpainted pier beside the air handler, patched (size and position approximate)', 'shell', 'garage')
+
 # ---------------------------------------------------------------- electrical panel
 def panel(K):
     g = G(K); g.at(BACK); m = 'panel_gray'; a, b, v0, v1 = 6.85, 8.55, 3.5, 6.28

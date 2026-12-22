@@ -252,12 +252,12 @@ def garden_tub():
         q = max(0, min(1, ((Vector((x, y)) - sc).length - 1.98) / .36)) if (Vector((x, y)) - c).dot(sd) > 0 else 0; return max(z, z + (Z - .58 - z) * q * q * (3 - 2 * q))
     def inner(g, z, f=1): return [(x, y, z_at(x, y, z)) for t in T for x, y, _ in [pt(t, f * sum(ray(t, lambda q, d, m: (q / max(.05, d - m - g)) ** 7)) ** (-1 / 7), 0)]]
     O = [loft([outer(Z - .14, 0), outer(Z - .025, 0), outer(Z - .006, .01), outer(Z, .03)] + [inner(g, z) for g, z in std] + [inner(.72, .4, 1 - .04 * k) for k in range(1, 20)] + [inner(.72, .4, .1)], A, deg=85)]
-    O += [bx(wall(59, 24.5, '-x'), 0, 5.68, .002, .05, Z - .01, Z + .3, A, .014, back=False), bx(Fr((54.6, 24.5, 0), (0, 1, 0), U=(1, 0, 0)), 0, 1.12, .002, .05, Z - .01, Z + .3, A, .014, back=False),
+    O += [bx(wall(59, 24.5, '-x'), 0, 5.68, .002, .05, Z - .01, Z + .3, A, .014, back=False), bx(Fr((54.6, 24.5, 0), (1, 0, 0), U=(0, 1, 0)), 0, 3.2, .002, .05, Z - .01, Z + .3, A, .014, back=False), bx(Fr((54.6, 24.5, 0), (0, 1, 0), U=(1, 0, 0)), 0, 1.12, .002, .05, Z - .01, Z + .3, A, .014, back=False),
           bx(Fr((55.7, 24.2, 0), (0, 1, 0), U=(1, 0, 0)), 0, 3.29, .002, .35, Z - .1, Z + .3, A, .02, back=False)]        # the wall steps back 0.3 ft here
     O += [turn(ID, 56.35, 27.0, [(.4, .085), (.412, .08), (.413, .05), (.405, .045)], 'chrome', 20)]
     fin(O, 'gardentub', 'tub', 'Corner garden tub, almond, with a moulded seat', R)
-    ins = [(58.98, 30.15), (57.16, 30.15), (54.63, 27.69), (54.63, 24.52)]
-    fin([K.mesh('apron', [(*p, z) for z in (0, Z - .1) for p in ins], [(i, i + 1, 5 + i, 4 + i) for i in range(3)], 'wall_paint')], 'tubapron', 'tub', 'Garden tub front', R)
+    ins = [(58.98, 30.15), (57.16, 30.15), (54.63, 27.69)]      # the right end stands against a wall
+    fin([K.mesh('apron', [(*p, z) for z in (0, Z - .1) for p in ins], [(i, i + 1, 4 + i, 3 + i) for i in range(2)], 'wall_paint')], 'tubapron', 'tub', 'Garden tub front', R)
     X = 58.68; F = Fr((X, 26.35, 0), (-1, 0, 0))                      # deck faucet by the glass block, then the hand shower toward the vanity
     O = [turn(F, 0, 0, [(Z, .1), (Z + .02, .1), (Z + .05, .07), (Z + .2, .06)], 'chrome', 20), pipe(F, [(0, 0, Z + .15), (0, .04, Z + .32), (0, .22, Z + .36), (0, .45, Z + .27)], .05, 'chrome', 8), rod(F, (0, .43, Z + .285), (0, .47, Z + .22), .055, 'chrome', 14)]
     for s in (-.42, .42): O += [turn(F, s, 0, [(Z, .09), (Z + .02, .09), (Z + .05, .06), (Z + .13, .055), (Z + .15, .075), (Z + .2, .078), (Z + .22, .05)], 'chrome', 18), rod(F, (s, 0, Z + .17), (s * 1.5, .06, Z + .19), .02, 'chrome', 8)]
@@ -287,8 +287,9 @@ def shower_bath():
     O.append(loft([[(.93 + z, .14 + s * math.cos(TAU * i / 22), 2.68 + s * math.sin(TAU * i / 22)) for i in range(22)] for z, s in q], 'plastic_white', W, cap0=True, deg=40)); fin(O, 'niche_' + R, 'trim', 'Recessed paper niche', R)
     # shower: fittings on the wall at Y 46.6, windows on the other two walls, half wall with glass toward the toilet, angled glass door
     top, z0, hx0, hx1, hy = 7.2, .12, 55.42, 55.74, 48.5; S, B, C = wall(59, 46.6, '-x'), wall(59, 50.9, '-y'), Fr((57.02, 46.6, 0), (0, 1, 0), U=(1, 0, 0))
+    obs = {q['d']: q for q in K.CUTS if q['k'] == 'obs'}; wy, wx = obs['Y'], obs['X']            # tile stops at the window openings
     hw = set_uv(K.box('hw', hx0, hx1, hy, 50.898, 0, 3.4, T4, .012), tile_uv(z0))
-    fin([hw] + tiled(S, .036, 4.264, z0, top, z0, holes=[(1.0, 3.7, 4, 6.6)]) + tiled(B, 0, 59 - hx1, z0, top, z0, holes=[(.4, 59 - hx1, 4, 6.6)]) + tiled(C, .06, 1.98, z0, top, z0), 'showertile', 'shower', N + ' wall tile and half wall (layout approximate)', R)
+    fin([hw] + tiled(S, .036, 4.264, z0, top, z0, holes=[(wy['a'] - 46.6, wy['b'] - 46.6, wy['h0'], wy['h1'])]) + tiled(B, 0, 59 - hx1, z0, top, z0, holes=[(59 - wx['b'], 59 - wx['a'], wx['h0'], wx['h1'])]) + tiled(C, .06, 1.98, z0, top, z0), 'showertile', 'shower', N + ' wall tile and half wall (layout approximate)', R)
     pan = K.prism('pan', [(hx1 - .02, 50.86), (58.96, 50.86), (58.96, 46.64), (57.1, 46.64), (hx1 - .02, hy)], 0, z0, 'floor_tile_bath'); p, q = Vector((hx0 + .16, hy + .02, 0)), Vector((57.04, 46.7, 0)); L = (q - p).length; d = (q - p) / L
     G = Fr(p, (d.y, -d.x, 0), U=d); fin([pan, bx(G, 0, L, -.17, .17, 0, .4, T4, .012), turn(ID, 57.6, 48.7, [(z0, .13), (z0 + .008, .125), (z0 + .009, .02)], 'steel_brushed', 20)], 'showerpan', 'shower', N + ' floor and curb', R)
     m = 'chrome'

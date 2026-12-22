@@ -329,6 +329,19 @@ def lanai():
         c = lathe('fh', 0, 0, [(.05, 0), (.13, .06), (.2, .3), (.2, .34)], 'plastic_white', 20); g = K.cyl('fg', 0, 0, .3, .32, .18, 'glass_obscure', n=20); h = K.join([c, g])
         h.data.transform(Matrix.Translation((32.25 + dx, 57.42, 7.93)) @ Vector((dx, 1, -.55)).to_track_quat('Z', 'Y').to_matrix().to_4x4()); s.append(h)
     K.tag(K.join(s, 'lanai_floodlight'), 'lanai', 'Twin floodlight on the lanai beam', 'ceil')
+def outward(bm):
+    """Turn every separate piece of a joined mesh right side out: consistent inside the piece, then positive volume about its own centre."""
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.faces.index_update(); seen = set()
+    for f0 in bm.faces:
+        if f0.index in seen: continue
+        st, I = [f0], []; seen.add(f0.index)
+        while st:
+            f = st.pop(); I.append(f)
+            for e in f.edges:
+                for h in e.link_faces:
+                    if h.index not in seen: seen.add(h.index); st.append(h)
+        c = sum((v.co for f in I for v in f.verts), Vector()) / sum(len(f.verts) for f in I)
+        if sum((f.verts[0].co - c).dot(f.normal) * f.calc_area() for f in I) < 0: bmesh.ops.reverse_faces(bm, faces=I)
 def fan(x, y):
     z = CEIL; m = [lathe('can', x, y, [(.03, z - .24), (.16, z - .22), (.24, z - .1), (.25, z)], 'bronze_dark', 24), K.cyl('rod', x, y, z - .55, z - .2, .035, 'bronze_dark', n=12),
         lathe('mot', x, y, [(.02, z - 1.14), (.2, z - 1.12), (.3, z - 1.04), (.42, z - .98), (.44, z - .82), (.4, z - .7), (.22, z - .6), (.05, z - .54)], 'bronze_dark', 32)]
@@ -338,6 +351,7 @@ def fan(x, y):
         g.append([bm.verts.new((r - abs(j / k) * .16 * (1 if i < n else 0), hw * j / k, -.2 * t * t - .10 * abs(j / k) + (.016 if j % 2 else 0) + .12 * hw * j / k)) for j in range(-k, k + 1)])
     for i in range(n):
         for j in range(2 * k): bm.faces.new((g[i][j], g[i + 1][j], g[i + 1][j + 1], g[i][j + 1]))
+    bm.normal_update()   # solidify needs normals, or both sides land on top of each other
     r = bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=.018); bl = bm_obj('blade', bm, 'wood_dark', 25)
     ir = K.join([K.box('iron', .34, .95, -.05, .05, -.05, -.025, 'bronze_dark', bevel=.008), K.tube('rib', [(.72, 0, .015), (1.5, 0, -.02), (2.42, 0, -.18)], .02, 'bronze_dark', res=4)]); bl = K.join([bl, ir])
     for i in range(5):
@@ -345,7 +359,7 @@ def fan(x, y):
         if i < 4: o.data = bl.data.copy(); K.link(o)
         o.data.transform(Matrix.Translation((x, y, z - .9)) @ Matrix.Rotation(i * 2 * math.pi / 5 + .35, 4, 'Z')); m.append(o)
     m.append(K.tube('chain', [(x + .1, y, z - 1.1), (x + .1, y, z - 1.65)], .008, 'brass', res=3))
-    f = K.join(m, 'lanai_fan'); bm = bmesh.new(); bm.from_mesh(f.data); bmesh.ops.dissolve_degenerate(bm, dist=2e-4, edges=bm.edges); bm.to_mesh(f.data); bm.free()
+    f = K.join(m, 'lanai_fan'); bm = bmesh.new(); bm.from_mesh(f.data); bmesh.ops.dissolve_degenerate(bm, dist=2e-4, edges=bm.edges); outward(bm); bm.to_mesh(f.data); bm.free()
     K.tag(f, 'lanai', 'Lanai ceiling fan, palm-leaf blades', 'ceil')
 
 # ---------- screen cage ----------
