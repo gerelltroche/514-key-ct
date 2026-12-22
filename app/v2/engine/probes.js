@@ -40,6 +40,8 @@ export class Probes {
   }
   /** Best picture available now: the room's own, else the big room's (never the sky indoors once anything is captured). */
   texFor(p) { const g = this.list.great; return p && p.rt ? p.rt.texture : p && !p.out && g && g.rt ? g.rt.texture : this.sky.texture; }
+  /** Re-capture just these. */
+  again(list) { for (const p of list) p.epoch = -1; if (this.job && list.includes(this.job.p)) this.job = null; }
   /** Re-capture everything; the nearest rooms go first. */
   dirty() { this.epoch++; this.job = null; }
   next(cam, wide) { let best = null, bd = 1e9; for (const p of [...Object.values(this.list), this.lanai]) { if (p.epoch === this.epoch || !p.users.length) continue; const inB = cam.x > p.min.x - 1 && cam.x < p.max.x + 1 && cam.z > p.min.z - 1 && cam.z < p.max.z + 1; const d = inB ? 0 : cam.distanceTo(p.pos); if (p.id === 'great' && !p.rt) return p; if (!wide && d > 32) continue; if (d < bd) { bd = d; best = p; } } return best; }

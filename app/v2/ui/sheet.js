@@ -3,7 +3,7 @@ import { $, phone, clamp } from './util.js';
 export function makeSheet(dock, onChange) {
   const body = $('#sheet'), grip = $('#grip'); let snap = 'peek', drag = null;
   const full = () => innerHeight - $('#tabs').offsetHeight - grip.offsetHeight - 74;
-  const H = s => s === 'peek' ? 0 : s === 'half' ? Math.round(Math.min(innerHeight * .44, full())) : full();
+  const H = s => s === 'peek' ? 0 : s === 'half' ? Math.round(Math.min(innerHeight * .47, full())) : full();
   function set(s) {
     snap = s; dock.dataset.snap = s; document.body.classList.toggle('tall', phone() && s === 'full');
     dock.style.setProperty('--sh', H(s) + 'px');
@@ -29,5 +29,5 @@ export function makeSheet(dock, onChange) {
   grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
   grip.addEventListener('click', () => { if (!grip.dataset.moved) set({ peek: 'half', half: 'full', full: 'peek' }[snap]); });
   addEventListener('resize', () => set(snap));
-  return { set, get snap() { return snap; }, open() { if (snap === 'peek') set('half'); } };
+  return { set, get snap() { return snap; }, open(want) { if (want) set(want); else if (snap === 'peek') set('half'); } };
 }

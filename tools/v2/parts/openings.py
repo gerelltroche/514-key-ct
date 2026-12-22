@@ -8,12 +8,12 @@ from mathutils import Vector, Matrix
 from mathutils.geometry import tessellate_polygon
 K = None
 
-# Arched fronts: lower lights [a, b, h0, h1] and the half-round (centre, rx, spring, ry).
-ARCHED = {
-    'dining': dict(c=1.2, lights=[(24, 28, 1, 6.4)], arch=(26, 2.0, 6.7, 2.1)),
-    'living': dict(c=0, lights=[(43.4, 44.9, 1, 6.7), (45.5, 49.7, 1, 6.7), (50.3, 51.8, 1, 6.7)], arch=(47.6, 2.1, 7.0, 1.5)),
-    'entry': dict(c=5, lights=[(33.4, 38.3, 0, 6.85)], arch=(35.85, 2.45, 6.9, 2.1)),
-}
+# Arched fronts: lower lights [a, b, h0, h1] and the half-round (centre, rx, spring, ry), from the openings in data.js and fixes.js. Same split as shell.holes().
+def arched():
+    q = {c['c']: c for c in K.CUTS if c.get('arch')}; D, L, E = q[1.2], q[0], q[5]; m = lambda c: (c['a'] + c['b']) / 2; ar = lambda c, rx: (m(c), rx, c['arch'], c['h1'] - c['arch']); t = round(L['arch'] - L['gap'], 3)
+    return {'dining': dict(c=1.2, lights=[(D['a'], D['b'], D['h0'], round(D['arch'] - D['gap'], 3))], arch=ar(D, (D['b'] - D['a']) / 2)),
+            'living': dict(c=0, lights=[(L['a'], L['a'] + 1.5, L['h0'], t), (m(L) - 2.1, m(L) + 2.1, L['h0'], t), (L['b'] - 1.5, L['b'], L['h0'], t)], arch=ar(L, 2.1)),
+            'entry': dict(c=5, lights=[(E['a'], E['b'], 0, 6.85)], arch=ar(E, (E['b'] - E['a']) / 2))}
 JT, LT, DH = .06, .115, 6.8      # jamb thickness, leaf thickness, cut height
 
 # ---------- piece builder ----------
@@ -174,9 +174,10 @@ def hang(name, label, pin, ang, w, s, opened, swing, room, me=None, comp='idoor'
     """pin = plan point on the jamb line at the swing-side wall face; ang = plan angle of the closed leaf."""
     o = put(name, me or leaf_mesh(w, s), (*pt(pin, ang, 0, s * .015), 0), ang + s * opened)
     return K.tag(o, comp, label, 'door', room, hinge_open=round(s * opened, 4), hinge_swing=round(s * swing, 4), hinge_closed=round(ang, 4))
-def interior_door(name, label, p, ang, w, f0, f1, s, hinge, opened, room, swing=None, double=False):
+def interior_door(name, label, p, ang, w, f0, f1, s, hinge, opened, room, swing=None, double=False, bare=False):
     """Cased opening starting at p, running along ang; f0, f1 = wall faces measured to the left of travel."""
-    g = G(); door_frame(g, w, f0, f1, s, hinge, double); K.tag(put(name + '_frame', g, (*p, 0), ang), 'trim', label + ', casing and jamb', 'shell', room)
+    g = G(); door_frame(g, w, f0, f1, s, '' if bare else hinge, double, not bare); K.tag(put(name + '_frame', g, (*p, 0), ang), 'trim', label + ', casing and jamb', 'shell', room)
+    if bare: return      # a cased opening without a leaf
     face = f1 if s > 0 else f0; cw = w - 2 * JT
     if double:
         oa, ob = opened
@@ -262,15 +263,16 @@ def window(name, label, p, ang, w, h0, h1, room, glass='glass_clear', twin=False
     if bl: K.tag(put(name + '_blind', blind(w - .03, h1 - h0 - .06, **bl), (*pt(p, ang, 0, -.135), h1 - .003), ang), 'window', 'Horizontal blinds: ' + label, 'shell', room)
 
 def fronts():
+    ARCHED = arched()
     for key, names in (('dining', ['Dining room window']), ('living', ['Living room side window, south', 'Living room center window', 'Living room side window, north'])):
         S = ARCHED[key]
         for i, ((a, b, h0, h1), n) in enumerate(zip(S['lights'], names)): window(f'win_{key}{i}', n, ((a + b) / 2, S['c']), 0, b - a, h0, h1, key, bl=dict(tilt=12, tapes=3 if b - a > 3 else 2))
         cx, rx, z, ry = S['arch']; K.tag(put(f'win_{key}_arch', half_round(rx, ry), (cx, S['c'], z), 0), 'window', ('Dining' if key == 'dining' else 'Living') + ' room half-round window', 'shell', key)
-    E = ARCHED['entry']; cx, rx, z, ry = E['arch']; K.tag(put('entry_transom', half_round(rx, ry, .5, 3), (cx, E['c'], z), 0), 'entry', 'Half-round transom over the front doors', 'shell', 'foyer')
+    E = ARCHED['entry']; cx, rx, z, ry = E['arch']; K.tag(put('entry_transom', half_round(rx, ry, .5, 5), (cx, E['c'], z), 0), 'entry', 'Half-round transom over the front doors', 'shell', 'foyer')
     # front doors: frame, casing, then two inswing leaves
     a, b, _, H = E['lights'][0]; w = b - a; g = G(); J = .1; m = 'trim_white'
-    for u in ((0, J), (w - J, w)): g.box(*u, -.6, 0, 0, H + .055, m, .006)
-    g.box(J, w - J, -.6, 0, H - J, H + .055, m, .006); casing(g, J, w - J, H - J, 0, 1); g.box(J, w - J, -.66, -.02, -.02, .045, 'frame_alu_dark', .012)
+    for u in ((0, J), (w - J, w)): g.box(*u, -.6, 0, 0, z + .008, m, .006)
+    g.box(J, w - J, -.6, 0, H - J, z + .008, m, .006); casing(g, J, w - J, H - J, 0, 1); g.box(J, w - J, -.66, -.02, -.02, .045, 'frame_alu_dark', .012)
     for u in ((J, J + .04), (w - J - .04, w - J)): g.box(*u, -.32, -.2, .045, H - J, m, .006)
     g.box(J + .04, w - J - .04, -.32, -.2, H - J - .04, H - J, m, .006)
     g.loop([(w - J, 0), (w - J, H - J), (J, H - J), (J, 0)], [(-.02, -.6), (-.02, -.66), (0, -.67), (.1, -.67), (.1, -.6)], m, closed=False)     # brick mould outside
@@ -285,7 +287,7 @@ def plate_with_light(g, X0, X1, Z0, Z1, a, b, c, d, y0, y1, m='door_white'):
     g.add(V, F, m, fix=True, bevel=.008)
 def entry_leaf(w, s, active, shade, top):
     """Exterior leaf with a tall light: obscure border, oval of leaded glass. active = carries the lever; the other has the astragal. shade = mini blind."""
-    g = G(); f1, f0 = -.015 * s, -s * .165; y0, y1 = min(f0, f1), max(f0, f1); ym = (y0 + y1) / 2; X0, X1, Z0, Z1 = .012, w - .008, .06, top; st = .32; a, b, c, d = X0 + st, X1 - st, .74, 6.3; m = 'door_white'
+    g = G(); f1, f0 = -.015 * s, -s * .165; y0, y1 = min(f0, f1), max(f0, f1); ym = (y0 + y1) / 2; X0, X1, Z0, Z1 = .012, w - .008, .06, top; st = max(.32, (w - 1.95) / 2); a, b, c, d = X0 + st, X1 - st, .74, 6.3; m = 'door_white'
     plate_with_light(g, X0, X1, Z0, Z1, a, b, c, d, y0, y1)
     for y, o in ((y1, 1), (y0, -1)): g.loop([(a, c), (b, c), (b, d), (a, d)], [(-.075, y - o * .02), (-.07, y + o * .006), (-.05, y + o * .022), (-.01, y + o * .034), (.05, y + o * .034), (.075, y + o * .018), (.085, y)], m)
     ca, cz = (a + b) / 2, (c + d) / 2; rx, rz = (b - a) / 2 - .13, (d - c) / 2 - .2; A, B, C, D = a + .055, b - .055, c + .055, d - .055; el = lambda q: ell(ca, cz, rx - q, rz - q, 48, 0, 2 * math.pi)[:-1]
@@ -348,7 +350,7 @@ def slider():
     g = G(); z = h + .5; g.rod([(a - .5, .24, z), (b + .5, .24, z)], .035, 'bronze_dark', 12)
     for e, s in ((a - .5, -1), (b + .5, 1)): g.rod([(e, .24, z), (e + s * .03, .24, z), (e + s * .05, .24, z), (e + s * .1, .24, z), (e + s * .14, .24, z), (e + s * .155, .24, z)], [.045, .045, .03, .062, .045, .012], 'bronze_dark', 12)
     for e in (a - .25, 0, b + .25): g.rod([(e, .002, z - .03), (e, .02, z - .03)], .06, 'bronze_dark', 12); g.rod([(e, .015, z - .03), (e, .2, z - .05), (e, .24, z - .045)], .016, 'bronze_dark', 8)
-    K.tag(put('curtain_rod', g, (*p, 0), ang), None, 'Curtain rod', 'furn', 'family')
+    K.tag(put('curtain_rod', g, (*p, 0), ang), None, 'Curtain rod', 'fix', 'family')
     # grey-blue drapes stacked inside the opening at both sides (kitchen3.jpg, family2.jpg, fireplace.jpg), about 1 ft each; folds hang from a slim track
     g = G(); nf = 6; n = nf * 12; ztop = h - .05; g.box(a + .01, b - .01, -.045, .045, h - .05, h - .012, 'trim_white', .006)
     for s0 in (a + .03, b - .03 - 1.0):
@@ -366,18 +368,18 @@ def slider():
             for i in (0, n): x = r * m0 + i; F.append((x, x + m0, x + m0 + q, x + q))
         for i in range(n): F += [(i, i + 1, i + 1 + q, i + q), (3 * m0 + i, 3 * m0 + i + 1, 3 * m0 + i + 1 + q, 3 * m0 + i + q)]
         g.add(V, F, 'fabric_drape_blue', fix=True)
-    K.tag(put('slider_drapes', g, (*p_, 0), ang), None, 'Grey-blue drapes stacked at the sides of the sliders', 'furn', 'family')
+    K.tag(put('slider_drapes', g, (*p_, 0), ang), None, 'Grey-blue drapes stacked at the sides of the sliders', 'fix', 'family')
 
 def exterior_doors():
     for i, k in enumerate(q for q in K.CUTS if q['k'] == 'xdoor'):
-        p, ang = frame_of(k); w = k['b'] - k['a']; g = G(); J = .08; H = k['h1']; m = 'trim_white'; lite = 'Bath 4' in k['n']; room = 'bath4' if lite else 'showerA'; p = pt(p, ang, -w / 2)
+        p, ang = frame_of(k); w = k['b'] - k['a']; g = G(); J = .08; H = k['h1']; m = 'trim_white'; lite = 'Bath 4' in k['n']; room = 'bath4' if lite else 'wcshower'; p = pt(p, ang, -w / 2)
         for u in ((0, J), (w - J, w)): g.box(*u, -.7, 0, 0, H, m, .006)
         g.box(J, w - J, -.7, 0, H - J, H, m, .006); casing(g, J, w - J, H - J, 0, 1); g.box(J, w - J, -.74, -.01, -.015, .045, 'frame_alu', .012)
         for u in ((J, J + .04), (w - J - .04, w - J)): g.box(*u, -.3, -.185, .045, H - J, m, .006)
         g.box(J + .04, w - J - .04, -.3, -.185, H - J - .04, H - J, m, .006)
         g.loop([(w - J, 0), (w - J, H - J), (J, H - J), (J, 0)], [(-.02, -.7), (-.02, -.76), (0, -.775), (.066, -.775), (.066, -.7)], m, closed=False)
         K.tag(put(f'xdoor{i}_frame', g, (*p, 0), ang), 'entry', k['n'] + ', frame and threshold', 'shell', room)
-        cw = w - 2 * J; X0, X1, Z0, Z1 = .012, cw - .01, .055, H - J - .012; g = G(); s = -1 if lite else 1; y0, y1 = sorted((-s * .015, -s * .165))      # bath4.jpg: hardware on the right seen from inside
+        cw = w - 2 * J; X0, X1, Z0, Z1 = .012, cw - .01, .055, H - J - .012; g = G(); s = -1; y0, y1 = sorted((-s * .015, -s * .165))      # bath4.jpg: hardware on the right seen from inside; the other door hangs the same way so it clears the toilet (a guess)
         if lite:
             a, b, c, d = X0 + .5, X1 - .5, 4.75, 6.12; plate_with_light(g, X0, X1, Z0, Z1, a, b, c, d, y0, y1)
             for y, o in ((y1, 1), (y0, -1)): g.loop([(a, c), (b, c), (b, d), (a, d)], [(-.05, y - o * .02), (-.045, y + o * .004), (-.03, y + o * .016), (.03, y + o * .02), (.05, y + o * .012), (.058, y)], 'door_white')
@@ -385,7 +387,7 @@ def exterior_doors():
         else: g.box(X0, X1, y0, y1, Z0, Z1, 'door_white', .008)
         x = cw - .2
         for y, o in ((y1, 1), (y0, -1)): lever(g, x, 2.95, y, o, -1); deadbolt(g, x, 3.42, y, o, o * s > 0)
-        hinges(g, s, w=.12); hang(f'xdoor{i}_leaf', k['n'] + (', frosted lite' if lite else ''), pt(p, ang, J if s > 0 else w - J, -.004), ang + (0 if s > 0 else math.pi), cw, s, 0, math.pi / 2, room, g.mesh(f'xdoor{i}_leaf'), 'entry')
+        hinges(g, s, w=.12); hang(f'xdoor{i}_leaf', k['n'] + (', frosted lite' if lite else ''), pt(p, ang, J if s > 0 else w - J, -.004), ang + (0 if s > 0 else math.pi), cw, s, 0, 1.45, room, g.mesh(f'xdoor{i}_leaf'), 'entry')
 
 # ---------- interior door schedule ----------
 def faces(k):
@@ -397,7 +399,7 @@ def interior():
     R = math.pi / 2
     S = {'Hall closet door': ('d_hall1', 'gallery', 'b', -1, 0),      # foyer.jpg: knuckles on the gallery side, west edge
          'Bath 3 door': ('d_bath3', 'bath3', 'a', 1, R), 'Primary bedroom door': ('d_primary', 'primary', 'a', 1, R),
-         'Closet door (shower bath side)': ('d_wic_b', 'wic', 'a', 1, R), 'Toilet room door (room not scanned)': ('d_toilet', 'tubbathA', 'a', 1, 0),
+         'Closet door (shower bath side)': ('d_wic_b', 'wic', 'a', 1, R), 'Toilet room door, tub bath side': ('d_toilet', 'wctub', 'a', -1, 1.5), 'Opening to the toilet room, shower bath side': ('d_wcshower', 'wcshower', 'a', 1, 0),
          'Closet door (tub bath side)': ('d_wic_a', 'wic', 'b', 1, 1.9),                                                              # wic.jpg: leaf stands inside the closet on the north jamb
          'Laundry door': ('d_laundry', 'laundry', 'a', -1, R), 'Door from laundry to garage': ('d_garage', 'laundry', 'a', 1, 0),      # laundry.jpg: shut, knuckles on the laundry side
          'Bedroom 3 door': ('d_bed3', 'bed3', 'b', -1, R)}
@@ -407,9 +409,9 @@ def interior():
         if k['k'] == 'cdoor': b4 = 'Bedroom 4' in n; bifold('d_clo4' if b4 else 'd_clo3', n, (k['a'], k['c']), w, lo, hi, 1, 'bed4' if b4 else 'bed3'); continue
         nm, room, h, s, op = S[n]
         if k['d'] == 'X': interior_door(nm, n, (k['a'], k['c']), 0, w, lo, hi, s, h, op, room, 1.6)
-        else: interior_door(nm, n, (k['c'], k['a']), R, w, -hi, -lo, -s, h, op, room, 1.6)      # left of +Y travel is -X
+        else: interior_door(nm, n, (k['c'], k['a']), R, w, -hi, -lo, -s, h, op, room, 1.6, bare=bool(k.get('bare')))      # left of +Y travel is -X
     Q = {'Bedroom 2 double doors': ('d_bed2', 'bed2', 'a', 1, (1.4, 1.9)), 'Door to tub bath': ('d_tub', 'tubbathA', 'a', -1, 1.42),          # primary1.jpg: no leaf stands in the bedroom; tubbath.jpg (mirror): it rests beside the linen door
-         'Door to shower bath': ('d_shower', 'showerA', 'a', 1, 1.75), 'Bedroom 4 door': ('d_bed4', 'bed4', 'a', 1, 1.75), 'Bath 4 door': ('d_bath4', 'bath4', 'a', 1, 1.75)}
+         'Door to shower bath': ('d_shower', 'showerA', 'b', 1, 2.05), 'Bedroom 4 door': ('d_bed4', 'bed4', 'a', 1, 1.75), 'Bath 4 door': ('d_bath4', 'bath4', 'a', 1, 1.75)}
     for g in K.SEGS:
         r = g.get('door') or g.get('panel')
         if not r: continue

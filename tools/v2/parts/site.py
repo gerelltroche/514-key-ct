@@ -81,16 +81,16 @@ def arc_y(X, d): return CY + math.sqrt((R0 + d) ** 2 - (X - CX) ** 2)
 def blob(cx, cy, rx, ry, n=22, w=.06, seed=1):
     r = random.Random(seed); ph = r.random() * 6; return [(cx + rx * cos(2 * pi * i / n) * (1 + w * sin(3 * 2 * pi * i / n + ph)), cy + ry * sin(2 * pi * i / n) * (1 + w * cos(2 * 2 * pi * i / n + ph))) for i in range(n)]
 G = -.75                                             # outer face of the block
-HOUSE = [(G, -2.75), (20.65, -2.75), (20.65, .45), (32.85, .45), (32.85, 4.25), (38.45, 4.25), (38.45, G), (56.45, G), (56.45, 23.45), (59.75, 23.45), (59.75, 51.65), (49.9, 51.65), (49.9, 53), (13.1, 53), (13.1, 47.05), (G, 47.05)]
+HOUSE = [(G, -2.75), (20.65, -2.75), (20.65, .45), (32.35, .45), (32.35, 4.25), (38.65, 4.25), (38.65, G), (56.45, G), (56.45, 23.45), (59.75, 23.45), (59.75, 51.65), (49.9, 51.65), (49.9, 53), (13.1, 53), (13.1, 47.05), (G, 47.05)]
 DECK = [(13.05, 47.05), (13.05, 77.05), (50.15, 77.05), (50.15, 51.65), (40, 50), (30, 46)]   # pool.py: cage walls X 13.3..49.9, to Y 76.8
 FX, FXN, FYR, FYG, FYN = -6.6, 67.8, 85.9, 15.0, 13.0  # fence lines: south, north, rear; south and north returns
 DR0, DR1 = 1.0, 19.0
 DRIVE = [(DR0, -2.75), (DR1, -2.75)] + [(DR1 - (DR1 - DR0) * i / 9, arc_y(DR1 - (DR1 - DR0) * i / 9, 9)) for i in range(10)]
-WALK = [(19.0, -8.1), (38.5, -8.1), (38.5, G), (38.45, G), (38.45, 4.25), (32.85, 4.25), (32.85, .45), (33.2, .45), (33.2, -4.7), (19.0, -4.7)]
+WALK = [(19.0, -8.1), (38.5, -8.1), (38.5, -.76), (38.65, G), (38.65, 4.25), (32.35, 4.25), (32.35, .45), (32.7, .44), (32.7, -4.7), (19.0, -4.7)]
 RING = blob(43, -17.4, 5.6, 4.6, 26, .03)
 BEDS = dict(
     corner=[(-2.7, -5.9), (.95, -5.9), (.95, -2.75), (G, -2.75), (-2.7, -2.75)],
-    dining=[(19.05, -4.65), (33.2, -4.65), (33.2, .45), (20.65, .45), (20.65, -2.75), (19.05, -2.75)],
+    dining=[(19.05, -4.65), (32.7, -4.65), (32.7, .45), (20.65, .45), (20.65, -2.75), (19.05, -2.75)],
     living=[(38.5, -5.6), (56.2, -5.6), (58.6, -4.4), (59, -1), (58.4, 1.5), (56.45, 2), (56.45, G), (38.5, G)],
     ring=RING, nhedge=[(64.9, -22), (67.7, -22), (67.7, 12.6), (64.9, 12.6)], vine=blob(1.2, 80.2, 3.4, 3.0, 20, .08, 3),
     banana=[(65, 24), (67.5, 24), (67.5, 45), (65, 45)], cage=[(12.1, 53), (13.05, 53), (13.05, 77.05), (50.15, 77.05), (50.15, 51.65), (51.05, 51.65), (51.05, 78), (12.1, 78)],
@@ -306,7 +306,7 @@ def concrete():
             if L >= 4.6 or (i == len(q5) - 4 and k == n): sw.append(a[::-1] + b) if len(a) > 1 else None; a, b, L = [a[-1]], [b[-1]], 0
     zs = lambda x, y: -1.10 + (min(9, max(5, road_d(x, y))) - 5) / 4 * .07
     T(slabs('sidewalk', sw, zs, 'driveway', .3), None, 'Public sidewalk (layout approximate)')
-    wk = [rect(19, 23.8, -8.1, -4.7), rect(23.8, 28.6, -8.1, -4.7), rect(28.6, 33.2, -8.1, -4.7), rect(33.2, 38.5, -8.1, -4.7), rect(33.2, 38.5, -4.7, G), [(33.2, G), (38.45, G), (38.45, 4.24), (32.86, 4.24), (32.86, .45), (33.2, .45)]]
+    wk = [rect(19, 23.8, -8.1, -4.7), rect(23.8, 28.6, -8.1, -4.7), rect(28.6, 32.7, -8.1, -4.7), rect(32.7, 38.5, -8.1, -4.7), [(32.7, -4.7), (38.5, -4.7), (38.5, G), (38.65, G), (38.65, 4.24), (32.36, 4.24), (32.36, .45), (32.7, .45)]]
     T(slabs('walk', wk, lambda x, y: min(ZW, zdrive(x, y) + .0) if x < 19.1 else ZW, 'driveway'), 'drive', 'Entry walk')
 def street():
     # kerb (rolled), verge, asphalt
@@ -359,6 +359,18 @@ def panel(B, a, b, gate=False):
             V = [P(s, o, h) for h in (h0, h1) for s, o in ((s0, o0), (s1, o0), (s1, o1), (s0, o1))]; B.add(V, [f[::-1] for f in [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (3, 2, 1, 0)]], 'plastic_black')
         for h in (.45, 5.5): bit(g - .22, g + .42, h - .06, h + .06, .131, .17); bit(g - .1, g + .02, h - .13, h + .13, .13, .2)
         bit(L - g - .22, L - g - .06, 4.2, 4.55, .131, .22); bit(L - g - .2, L - g + .2, 4.25, 4.33, .22, .25); bit(L - g - .17, L - g - .1, 3.85, 4.2, .131, .19)
+def wood_run(B, a, b, r):
+    """Old board fence: dog-eared pickets on both sides of three rails, a little out of line, posts every 8 ft."""
+    A, D = Vector(a), Vector(b) - Vector(a); L = D.length; D.normalize(); N = Vector((D.y, -D.x)); m = 'wood_gray'
+    def bit(s0, s1, o0, o1, h0, h1, ear=0, lean=0):
+        z = zdry(*(A + D * (s0 + s1) / 2)[:]); e = ear; q = [(s0, h0), (s1, h0), (s1 + lean, h1 - e), (s1 - e + lean, h1), (s0 + e + lean, h1), (s0 + lean, h1 - e)] if e else [(s0, h0), (s1, h0), (s1, h1), (s0, h1)]; k = len(q)
+        V = [(*(A + D * s + N * o), z + h) for o in (o0, o1) for s, h in q]; B.add(V, [tuple(range(k)), tuple(range(2 * k - 1, k - 1, -1))] + [(i, k + i, k + (i + 1) % k, (i + 1) % k) for i in range(k)], m)
+    s = 0
+    while s < L - .1: bit(s + .02, s + .31, -.15, .14, -.4, 5.6); s += 8
+    for h in (.7, 2.9, 5.0): bit(.31, L, -.055, .055, h, h + .28)
+    s = .05
+    while s < L - .5:
+        w = r.uniform(.43, .47); k = r.uniform(-.03, .03); bit(s, s + w, .06, .12, r.uniform(.02, .12), r.uniform(5.75, 6.0), .09, k); s += w + r.uniform(.01, .05)
 def fence():
     B = Buf()
     def run(a, b, n, skip0=False, last=True):
@@ -366,7 +378,8 @@ def fence():
         for i, p in enumerate(P):
             if (i or not skip0) and (i < n or last): post(B, *p, zdry(*p))
             if i < n: panel(B, p, P[i + 1])
-    run((FX, FYG), (FX, FYR), 12); run((FX, FYR), (FXN, FYR), 12, True); run((FXN, FYR), (FXN, FYN), 12, True)
+    run((FX, FYG), (FX, FYR), 12); run((FX, FYR), (FXN, FYR), 12, True)
+    WB = Buf(); wood_run(WB, (FXN, FYN + .3), (FXN, FYR - .3), random.Random(4)); post(B, FXN, FYN, zdry(FXN, FYN)); wf = WB.obj('fence_wood', 30); bm = bmesh.new(); bm.from_mesh(wf.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(wf.data); bm.free(); T(wf, 'fence', 'Old wood fence along the north side (line approximate)')
     run((FXN, FYN), (61.7, FYN), 1, True)
     fence_o = B.obj('fence', 30); T(fence_o, 'fence', 'White vinyl privacy fence (line approximate)')
     for nm, a, b in (('gate_south', (FX, FYG), (-1.0, FYG)), ('gate_north', (61.7, FYN), (56.7, FYN))):
@@ -645,19 +658,17 @@ def lathe(B, x, y, prof, m, n=36):
     for i in range(n): F += [(i * k + j, ((i + 1) % n) * k + j, ((i + 1) % n) * k + j + 1, i * k + j + 1) for j in range(k - 1)]
     B.add(V, F, m, None, True)
 def propane():
-    """propane.jpg: a round white body bellied out at the bottom, with a tall narrower collar standing on top of it."""
-    X, Y, g = -3.15, 40, -.4; B = Buf(); R = 1.27; body = [(.72, g - .08), (.72, g + .12)] + [(R * cos(t) ** .82, g + 1.25 - 1.1 * sin(t)) for t in [pi / 2 * .72 * (1 - i / 7) for i in range(8)]] + [(R, g + 1.75)] + [(R * max(0, cos(t)) ** .8, g + 1.75 + 1.05 * sin(t)) for t in [pi / 2 * i / 9 for i in range(1, 9)]] + [(.02, g + 2.8)]
-    lathe(B, X, Y, body, 'frame_alu', 40); zc = g + 2.55
-    lathe(B, X, Y, [(.8, zc), (.8, zc + .06), (.775, zc + .07)], 'rubber', 36); lathe(B, X, Y, [(.77, zc + .05), (.77, zc + 1.55), (.755, zc + 1.6), (.66, zc + 1.72), (.3, zc + 1.8), (.01, zc + 1.81)], 'frame_alu', 36)
-    lathe(B, X, Y, [(R + .004, g + 1.46), (R + .014, g + 1.475), (R + .014, g + 1.525), (R + .004, g + 1.54)], 'frame_alu', 40)
-    o = [B.obj('tank', 40)]
-    # latch bracket on the front, collar rivets, hinge
-    o += [K.box('br', X - .05, X + .05, Y - R - .07, Y - R + .06, g + 1.35, g + 2.0, 'galvanized', .012), K.box('br2', X - .1, X + .1, Y - R - .05, Y - R + .06, g + 1.3, g + 1.42, 'equip_gray', .012), K.box('seam', X - .03, X + .03, Y - .79, Y - .74, zc + .1, zc + 1.5, 'galvanized', .008)]
-    o += [K.cyl('rv', X, Y - .76, zc + .25 + .35 * i, .05, .03, 'galvanized', axis='Y', n=8) for i in range(4)]
+    """A white cylinder lying along the wall on two feet, with a round lidded dome on top (propane.jpg sees it end on)."""
+    X, Y, g = -3.5, 25.0, -.4; R, L, D = 1.25, 5.5, .62; zc = g + .28 + R; B = Buf(); n = 9      # about 30 in. across, 5.7 ft long: a common 120 gallon size
+    pr = [(R * sin(pi / 2 * i / n) + .001, -L / 2 + D - D * cos(pi / 2 * i / n)) for i in range(n + 1)]; pr = pr + [(r, -y) for r, y in pr[::-1]]
+    lathe(B, 0, 0, pr, 'frame_alu', 44); t = B.obj('tank', 40); t.data.transform(Matrix.Translation((X, Y, zc)) @ Matrix.Rotation(-pi / 2, 4, 'X')); o = [t]
+    B = Buf(); zd = zc + R - .06; lathe(B, X, Y, [(.62, zd), (.62, zd + .42), (.64, zd + .43), (.64, zd + .5), (.6, zd + .56), (.4, zd + .68), (.15, zd + .73), (.001, zd + .735)], 'frame_alu', 36); o.append(B.obj('dome', 40))
+    o += [K.box('latch', X - .06, X + .06, Y - .7, Y - .6, zd + .3, zd + .52, 'galvanized', .012)] + [K.box('foot', X - .75, X + .75, Y + s * 1.55 - .12, Y + s * 1.55 + .12, g - .1, g + .5, 'equip_gray', .02) for s in (-1, 1)] + [K.box('pad', X - 1.0, X + 1.0, Y + s * 1.55 - .35, Y + s * 1.55 + .35, g - .2, g - .02, 'driveway', .02) for s in (-1, 1)]
+    for s in (-1, 1): B = Buf(); lathe(B, 0, 0, [(R + .004, -.02), (R + .012, -.012), (R + .012, .012), (R + .004, .02)], 'frame_alu', 44); q = B.obj('weld', 40); q.data.transform(Matrix.Translation((X, Y + s * (L / 2 - D), zc)) @ Matrix.Rotation(-pi / 2, 4, 'X')); o.append(q)
     fin(o, 'propane', 'propane', 'Propane tank (about 120 gallons by estimate; position approximate)')
-    wx = G; o = [K.tube('pig', [(X + .7, Y - .15, zc + .35), (X + 1.15, Y - .3, zc + .5), (-1.35, Y - .5, 2.0), (-1.02, Y - .5, 1.75)], .03, 'rubber', 6, 1), K.cyl('reg', -1.0, Y - .5, 1.55, .12, .22, 'equip_gray', axis='X', n=22, bevel=.02), K.cyl('regb', -.94, Y - .5, 1.55, .24, .1, 'equip_gray', axis='X', n=16), K.tube('drop', [(-.95, Y - .5, 1.35), (-.95, Y - .5, -.45)], .042, 'equip_gray', 8), K.box('regbr', wx - .06, wx, Y - .62, Y - .38, 1.3, 1.8, 'galvanized', .01)]
+    wx = G; yr = Y + 1.4; o = [K.tube('pig', [(X + .45, Y + .1, zd + .2), (X + 1.0, Y + .6, zd + .35), (-1.35, yr, 2.0), (-1.02, yr, 1.75)], .03, 'rubber', 6, 1), K.cyl('reg', -1.0, yr, 1.55, .12, .22, 'equip_gray', axis='X', n=22, bevel=.02), K.cyl('regb', -.94, yr, 1.55, .24, .1, 'equip_gray', axis='X', n=16), K.tube('drop', [(-.95, yr, 1.35), (-.95, yr, -.45)], .042, 'equip_gray', 8), K.box('regbr', wx - .06, wx, yr - .12, yr + .12, 1.3, 1.8, 'galvanized', .01)]
     fin(o, 'propane_reg', 'propane', 'Propane regulator and gas line down into the ground (position approximate)')
-    T(K.box('paver', -4.9, -3.5, 33.2, 34.5, -.5, -.33, 'driveway', .03), None, 'Concrete paver in the side yard')
+    T(K.box('paver', -4.9, -3.5, 30.4, 31.7, -.5, -.33, 'driveway', .03), None, 'Concrete paver in the side yard')
 def service():
     x = G; o = []; bx = lambda n, y0, y1, z0, z1, d, m='plastic_white', b=.02: o.append(K.box(n, x - d, x + .01, y0, y1, z0, z1, m, b))
     bx('panel', 8.35, 9.6, 3.45, 6.55, .42); o.append(K.box('lid', x - .45, x - .41, 8.4, 9.55, 3.5, 6.42, 'plastic_white', .012)); o.append(K.box('hood', x - .5, x, 8.31, 9.64, 6.52, 6.6, 'plastic_white', .015)); bx('mbox', 9.64, 10.5, 3.45, 4.95, .4)
@@ -669,7 +680,7 @@ def service():
     for y, z0, z1, r in ((8.8, 2.55, 2.18, .02), (8.7, 1.4, -.5, .035), (8.85, 3.5, 3.28, .03), (8.5, 6.55, 8.7, .015)): o.append(K.tube('c', [(x - .06, y, z0), (x - .06, y, z1)], r, 'plastic_gray' if r > .03 else 'plastic_white', 6))
     for k in range(5): o.append(K.box('t', x - .2, x - .17, 8.64, 8.96, 2.62 + k * .13, 2.68 + k * .13, 'plastic_white', .006))
     o.append(K.tube('loop', [(x - .05, 8.9, 1.5), (x - .06, 10.5, 1.25), (x - .05, 12.5, 1.65), (x - .05, 14.6, 1.75)], .012, 'plastic_white', 4, 1)); o.append(K.tube('loop2', [(x - .05, 8.9, 1.42), (x - .08, 10.8, .9), (x - .05, 14.6, 1.1)], .012, 'plastic_white', 4, 1))
-    o += [K.tube('cd', [(x - .05, 24.6, -.45), (x - .05, 24.6, 8.6)], .035, 'plastic_white', 6)]
+    o += [K.tube('cd', [(x - .05, 32.8, -.45), (x - .05, 32.8, 8.5)], .035, 'plastic_white', 6)]
     fin(o, 'comms', 'service', 'Cable and phone boxes'); 
     # transformer
     X, Y = -6, -26; z = zg0(X, Y); o = [K.box('tpad', X - 1.7, X + 1.7, Y - 1.7, Y + 1.7, z - .3, z + .18, 'driveway', .03), K.box('tb', X - 1.35, X + 1.35, Y - 1.2, Y + 1.2, z + .18, z + 2.3, 'plastic_green', .04)]

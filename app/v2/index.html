@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#f6f8f8">
-<title>514 Key Ct in 3D</title>
+<meta name="theme-color" content="#f8f8f6">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Our house"><meta name="format-detection" content="telephone=no">
+<title>514 Key Ct</title>
+<link rel="manifest" href="ui/app.webmanifest"><link rel="apple-touch-icon" href="ui/icon-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f4e6b'/%3E%3Cpath d='M6 26V16a10 10 0 0 1 20 0v10zM16 6v20M6 17h20' fill='none' stroke='%23fff' stroke-width='2.500'/%3E%3C/svg%3E">
 <link rel="preload" href="ui/fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="ui/style.css">
@@ -19,11 +21,12 @@
   <div class="tools">
     <button class="tool" id="lightbtn" data-do="cyclelight"></button>
     <button class="tool" data-do="search" id="searchbtn" aria-label="Search the house"></button>
-    <button class="tool" data-do="menu" id="menubtn" aria-label="Share, save and settings"></button>
+    <button class="tool" data-do="menu" id="menubtn" aria-label="Backup, sharing and settings"></button>
   </div>
 </header>
 
 <nav id="modes" aria-label="How to view the house"></nav>
+<div id="askbar" role="status" hidden></div>
 <button id="pick" data-do="picked" hidden></button>
 <p id="toast" role="status" aria-live="polite"></p>
 
@@ -35,7 +38,6 @@
 <button id="edge" data-do="edge" aria-label="Hide panel"></button>
 
 <dialog id="photo" aria-label="Photo"><img alt=""><p></p><button data-do="closephoto" class="tool" aria-label="Close photo"></button></dialog>
-<input type="file" id="importfile" accept="application/json,.json" hidden aria-label="Choose a notes file">
 
 <div id="load"><div class="loadin"><div id="loadplan"></div><h1>514 Key Ct</h1><p id="loadmsg" role="status">Opening the house</p></div></div>
 <noscript>This page needs JavaScript to draw the house.</noscript>

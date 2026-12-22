@@ -2,12 +2,17 @@
 import math, random
 from mathutils import Vector, noise
 import kit as K
+from parts import roof as RF
 from parts.baths import Fr, wall, loft, bx, rod, spin, rr, up, set_uv, fin, ID
 
 FX, BX = 36.9, 38.1                      # wall faces: family room side, bedroom side
 Y0, Y1, H0, H1 = 37.6, 41.2, .6, 2.95    # firebox opening
 W_ = 'trim_white'
-CEIL = lambda x, y, z: Fr((x, y, z), (0, 0, -1), W=(0, 1, 0), U=(1, 0, 0))     # frame looking down from a ceiling: u = x, w = y
+def CEIL(x, y, z, room=None):
+    """Frame looking down from a ceiling: u = x, w = y. In a room with a sloping ceiling it finds the height and the tilt itself."""
+    if room not in RF.SLOPED: return Fr((x, y, z), (0, 0, -1), W=(0, 1, 0), U=(1, 0, 0))
+    h = lambda a, b: RF.ceil_h(a, b, 99, room); u, w = Vector((.2, 0, h(x + .1, y) - h(x - .1, y))).normalized(), Vector((0, .2, h(x, y + .1) - h(x, y - .1))).normalized()
+    return Fr((x, y, h(x, y)), w.cross(u), W=w, U=u)
 
 # ---------- fireplace ----------
 def tuv(c, n):
@@ -50,7 +55,7 @@ def fireplace():
     a, b = ym - 2.71, ym + 2.71; mantel([(FX, b), (FX - D1, b), (FX - D1, a), (FX, a)], T1, (FX - D1 - .45, FX, a - .43, b + .43, T1 + .4, T1 + .8), 'family', 'mantel_family', 'Mantel, family room side')
     a, b = ym - 2.5, ym + 2.5; mantel([(BX, a), (BX + D2, a), (BX + D2, b), (BX, b)], T2, (BX, BX + D2 + .45, a - .43, b + .43, T2 + .4, T2 + .72), 'primary', 'mantel_primary', 'Mantel, bedroom side')
     # chase above each mantel; the family room side follows the sloping ceiling and is tucked into it
-    ya, yb, x0 = ym - 2.7, ym + 2.7, FX - .7; h = lambda x, y: K.ceil_h(x, y, 12.5) + .03; zb = T1 + .79; ys = [ya] + ([34.3] if ya < 34.3 < yb else []) + [yb]
+    ya, yb, x0 = ym - 2.7, ym + 2.7, FX - .7; h = lambda x, y: RF.ceil_h(x, y, 12.5) + .03; zb = T1 + .79; ys = [ya] + ([34.3] if ya < 34.3 < yb else []) + [yb]
     V, Q = [], []
     for y in ys: V += [(FX, y, zb), (x0, y, zb), (x0, y, h(x0, y)), (FX, y, h(FX, y))]
     for i in range(len(ys) - 1): k = i * 4; Q.append((k + 1, k + 2, k + 6, k + 5))
@@ -107,8 +112,8 @@ def air():
     walls = [('family', (20.1, 36.6, 8.6), (1, 0, 0), 'Supply grille high on the family room wall'), ('kitchen', (20.1, 20.2, 9.3), (1, 0, 0), 'Supply grille above the kitchen cabinets' + A), ('living', (48.0, 12.4, 9.4), (0, -1, 0), 'Supply grille, living room' + A), ('dining', (27.6, 12.4, 9.4), (0, -1, 0), 'Supply grille, dining room' + A)]
     for room, p, d, lab in walls: fin(grille(Fr(p, d), 1.25, .75, 9, 1), 'supply_' + room, 'duct', lab, room)
     fin(grille(Fr((56.2, 34.9, 7.45), (0, 1, 0)), .62, .36, 5), 'vent_wic', 'duct', 'Small wall grille over the closet door', 'wic')
-    for room, x, y, z, w, h in (('primary', 48.9, 42.6, 9.5, 1.15, .75), ('bed2', 51.5, 15.6, 8, 1, .6), ('bed3', 2.6, 23.6, 8, 1, .6), ('bed4', 2.6, 44, 8, 1, .6), ('bath3', 43, 26.2, 8, .85, .45), ('tubbathA', 55.6, 28.9, 8, .85, .45), ('showerA', 53.4, 47.6, 8, .85, .45), ('wic', 55.9, 36.6, 8, .95, .5), ('laundry', 15.2, 26.8, 8, .85, .45), ('bath4', 15.6, 40, 8, .85, .45)):
-        fin(grille(CEIL(x, y, z), w, h, 7, two_way=True), 'register_' + room, 'duct', 'Ceiling supply register' + ('' if room in ('primary', 'wic') else A), room, grp='ceil')
+    for room, x, y, z, w, h in (('primary', 48.9, 42.6, 9.5, 1.15, .75), ('bed2', 51.5, 15.6, 8, 1, .6), ('bed3', 2.6, 23.6, 8, 1, .6), ('bed4', 2.6, 44, 8, 1, .6), ('bath3', 43, 26.2, 8, .85, .45), ('tubbathA', 55.6, 28.9, 8, .85, .45), ('showerA', 54.7, 48.3, 8, .85, .45), ('wic', 55.9, 36.6, 8, .95, .5), ('laundry', 15.2, 26.8, 8, .85, .45), ('bath4', 15.6, 40, 8, .85, .45)):
+        fin(grille(CEIL(x, y, z, room), w, h, 7, two_way=True), 'register_' + room, 'duct', 'Ceiling supply register' + ('' if room in ('primary', 'wic') else A), room, grp='ceil')
 
 # ---------- switches, outlets, controls ----------
 def plate(F, w, gangs, z=0, mat='plastic_white'):
@@ -141,7 +146,7 @@ def controls():
     F = Fr((36.71, 18.3, 0), (-1, 0, 0)); fin(panel(F, .26, .4, 4.9, 'plastic_black', 'screen_off'), 'wallpanel', 'alarm', 'Dark wall panel: alarm keypad or thermostat (not legible)', 'gallery')
     dev = [(-.03, .235), (.02, .235), (.035, .225), (.075, .215), (.1, .18), (.108, .1), (.112, .02)]
     for room, x, y, z, lab in (('hall2', 15.3, 33.3, 8, 'Round white ceiling device by the return grille (smoke alarm or speaker, not confirmed)'), ('bed3', 10.8, 29.4, 8, 'Smoke alarm (position approximate)'), ('bed4', 11.2, 38.8, 8, 'Smoke alarm (position approximate)'), ('bed2', 45.2, 18.4, 8, 'Smoke alarm (position approximate)'), ('primary', 41.6, 34.2, 9.5, 'Smoke alarm (position approximate)')):
-        F = CEIL(x, y, z); fin([spin(F, 0, 0, dev, 'plastic_white', 28), spin(F, .11, 0, [(.098, .012), (.108, .01)], 'plastic_gray', 8)], 'alarm_' + room, 'alarm', lab, room, grp='ceil')
+        F = CEIL(x, y, z, room); fin([spin(F, 0, 0, dev, 'plastic_white', 28), spin(F, .11, 0, [(.098, .012), (.108, .01)], 'plastic_gray', 8)], 'alarm_' + room, 'alarm', lab, room, grp='ceil')
 
 def build(K):
     fireplace(); builtin(); air(); controls()

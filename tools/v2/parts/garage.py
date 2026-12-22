@@ -27,7 +27,14 @@ def lines(g, mat, a, b, v0, v1, n, w, seed=1, h=.35):
 def screws(g, P, w, mat='galvanized', r=.016):
     for u, v in P: g.lathe(mat, (u, v, w), (0, 0, 1), [(r, 0), (r * .8, .006), (r * .3, .008)], 8)
 
+def attic_hatch(K):
+    """Framed drywall panel in the ceiling, long side running toward the street."""
+    x, y, h, a, b = 14.5, 14.5, 9.0, 1.0, 2.25; t = .2; o = [K.box('lid', x - a + .012, x + a - .012, y - b + .012, y + b - .012, h - .03, h - .004, 'ceiling', .004)]
+    for x0, x1, y0, y1 in ((x - a - t, x + a + t, y - b - t, y - b), (x - a - t, x + a + t, y + b, y + b + t), (x - a - t, x - a, y - b, y + b), (x + a, x + a + t, y - b, y + b)): o.append(K.box('trim', x0, x1, y0, y1, h - .06, h - .003, 'trim_white', .012))
+    K.tag(K.join(o, 'attic_hatch'), 'framing', 'Attic hatch: framed panel in the garage ceiling' + A, 'ceil', 'garage')
+
 def build(K):
+    attic_hatch(K)
     water_heater(K); air_handler(K); panel(K); manifold(K); door_inside(K); opener(K); stuff(K)
 
 # ---------------------------------------------------------------- water heater
@@ -136,7 +143,7 @@ def panel(K):
             g.box('plastic_black', q - .038, q + .038, v - p * .78, v - p * .22, .048, .076, .006); g.put('label_white', [(q - .008, v - p * .6, .0765), (q + .008, v - p * .6, .0765), (q + .008, v - p * .4, .0765), (q - .008, v - p * .4, .0765)], [(0, 1, 2, 3)])
             u = x0 - .035 if s < 0 else x1 + .035; g.put('plastic_black', [(u - .011, v - p * .7, .0125), (u + .011, v - p * .65, .0125), (u + .011, v - p * .55, .0125), (u - .011, v - p * .6, .0125)], [(0, 1, 2, 3)])
         if n < 20: g.box(m, x0, x1, top - 20 * p, top - n * p, .008, .02, .003)
-    g.done('panel', 'panel', 'Main electrical panel', room='garage')
+    g.done('panel', 'panel', 'Electrical panel in the garage', room='garage')
     # hinged cover, standing ajar so the breakers show (as in the photo). Origin on the hinge pin.
     hx, hw = cx - .5, .996; an = math.radians(-118); hinge = (hx, 17.27, 0)
     g.at(Matrix.Translation(hinge) @ Matrix.Rotation(an, 4, 'Z') @ face(0, 0, 1, 0)); D = rrect(.006, hw, 4.125, 6.015, .015, 2)

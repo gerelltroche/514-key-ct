@@ -2,10 +2,10 @@
 Seen in photos: family fan (bronze), primary and secondary bedroom fans (white blades, metal light kit), dining and foyer chandeliers, nook pendant,
 vanity bars, garage bulb, closet light. Positions of flush lights and recessed cans are approximate and say so.
 The lanai fan (pool.py), coach lanterns (exterior.py) and table lamps (furniture.py) are built there; only their light is made here.
-No ceiling light was seen in the living room or Bedroom 2, so those rooms are lit by their staged lamps."""
-import math
+No ceiling light was seen in the living room or Bedroom 2, so those rooms stay dark at night until the owners add a lamp (or build with --staged)."""
+import math, sys
 from mathutils import Matrix, Vector
-from parts import furniture as FU
+from parts import furniture as FU, roof as RF
 K = None
 PI = math.pi
 WARM = '#ffe0c0'; SOFT = '#ffe9d2'
@@ -16,7 +16,7 @@ def ceil(X, Y, ch):
         z = ceiling(X, Y)
         if z: return z
     except Exception: pass
-    return K.ceil_h(X, Y, ch)
+    return RF.ceil_h(X, Y, ch)
 def fix(objs, name, label, room, grp='ceil'): return K.tag(K.join(objs, name), 'lights', label, grp, room=room)
 def src(name, x, y, z, watts, size=.18, color=WARM, kind='POINT', **k): return K.area_light('L ' + name, x, y, z, size, watts, color, kind=kind, **k)
 def bell(m, x, y, z, r, h, tilt=0, az=0, mat='glass_bell_lit', up=True, cup='bronze_dark', n=18):
@@ -108,13 +108,14 @@ def build(kit):
     vanity_bar('vanity_light_bath3', 40.35, 29.2, 7.05, 0, 4, 2.4, 'Bath 3 light bar', 'bath3', 190)
     vanity_bar('vanity_light_bath4', 19.4, 36.9, 7.05, -PI / 2, 4, 2.2, 'Bath 4 light bar', 'bath4', 190)
     vanity_bar('vanity_light_tub', 59, 32.3, 7.05, -PI / 2, 4, 2.4, 'Primary tub bath light bar', 'tubbathB', 190)
-    vanity_bar('vanity_light_shower', 51.6, 50.9, 7.05, 0, 5, 2.4, 'Primary shower bath light bar', 'showerA', 190)
+    vanity_bar('vanity_light_shower', 54.58, 50.9, 7.05, 0, 5, 2.05, 'Primary shower bath light bar', 'showerA', 190)
     ap = ' (position approximate)'
     for n, x, y, ch, lab, room, w in (('flush_hall', 16.9, 30.9, 8, 'Flush ceiling light, south wing hall', 'hall', 110), ('flush_vestibule', 14.2, 33.9, 8, 'Flush ceiling light, vestibule', 'hall2', 70), ('flush_laundry', 16.5, 25.2, 8, 'Flush ceiling light, laundry', 'laundry', 170), ('flush_wic', 55.9, 39.6, 8, 'Flush ceiling light, walk-in closet', 'wic', 190),
                                       ('flush_closet3', 6.5, 19.3, 8, 'Flush ceiling light, Bedroom 3 closet', 'closet3', 60), ('flush_closet4', 5.5, 33.7, 8, 'Flush ceiling light, Bedroom 4 closet', 'closets', 50), ('flush_hallcl', 39.6, 21.4, 8, 'Flush ceiling light, hall closet', 'hallcl', 60), ('flush_garage', 9.8, 10.6, 9, 'Ceiling light, garage', 'garage', 850)): flush(n, x, y, ch, lab + ap, room, w)
     for i, (x, y) in enumerate(((22.6, 31.4), (28.5, 31.4), (34.5, 31.4), (34.5, 25))): can(f'can_{i}', x, y, 12.5, 'Recessed can light' + ap, 'family' if y > 29.2 else 'gallery', 170)
-    can('can_tub', 56, 27.6, 8, 'Recessed can light, primary tub bath' + ap, 'tubbathA', 60); can('can_shower', 56.8, 48.6, 8, 'Recessed can light, primary shower bath' + ap, 'showerA', 60)
-    for n, x, y, z, k in FU.LAMPS: src(n, x, y, z, 95 * k * (5 if n[:3] == 'Bed' else 3.5 if n[:3] == 'Liv' else 1), .12, WARM)
+    can('can_tub', 56, 27.6, 8, 'Recessed can light, primary tub bath' + ap, 'tubbathA', 60); can('can_shower', 57.5, 48.9, 8, 'Recessed can light, primary shower bath' + ap, 'showerA', 60)
+    for n, x, y, z, k in FU.LAMPS if '--staged' in sys.argv else (): src(n, x, y, z, 95 * k * (5 if n[:3] == 'Bed' else 3.5 if n[:3] == 'Liv' else 1), .12, WARM)
+    for n, x, y in (('wcshower', 51.5, 49.5), ('wctub', 50.3, 26.7)): src('bulb ' + n, x, y, 7.45, 70, .12, SOFT)      # bare bulbs, built in baths.py
     # range hood task light under the microwave
     src('range task light', 21.2, 22.55, 4.55, 14, .5, SOFT, 'AREA')
     # outside: coach lanterns either side of the garage door, portico, lanai fan, pool and spa

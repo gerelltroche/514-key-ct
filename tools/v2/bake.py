@@ -20,6 +20,7 @@ if DRAFT: SIZE = {'int': 2048, 'fix': 2048, 'ext': 1536}
 PLAN = {'sky': {'ext': (32, 16), 'int': (256, 64), 'fix': (256, 64)}, 'day': {'ext': (16, 16), 'int': (16, 64), 'fix': (16, 64)}, 'gold': {'ext': (16, 16), 'int': (16, 64), 'fix': (16, 64)},
         'lamp': {'ext': (32, 16), 'int': (48, 48), 'fix': (48, 48)}, 'open': {'int': (48, 32), 'fix': (48, 32)}, 'furnao': {'int': (24, 0)}}
 ROUNDS = 7
+if '--staged' not in A: PLAN.pop('furnao')      # only the staged furniture needs its own shade layer
 if DRAFT and '--final-spp' not in A: PLAN = {l: {a: tuple(max(8, x // 6 // 8 * 8) if x else 0 for x in v) for a, v in p.items()} for l, p in PLAN.items()}
 if arg('spp'): PLAN = {l: {a: tuple(int(arg('spp')) if x else 0 for x in v) for a, v in p.items()} for l, p in PLAN.items()}
 PASS_TEXSAMPLES = 60e6   # texel-samples per locked pass (a few minutes at most)

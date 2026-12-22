@@ -210,7 +210,7 @@ def vanity(room, name, F, L, D, fronts, sink, H=2.76):
 # ---------- rooms ----------
 def bath3():
     R = 'bath3'; F = wall(42.4, 29.2, '-y')
-    vanity(R, 'Bath 3', F, 4.25, 1.72, [(0, 1.05, 'drawers'), (1.05, 3.2, 'pair'), (3.2, 4.25, 'drawers')], 2.12)
+    vanity(R, 'Bath 3', F, 4.25, 1.64, [(0, 1.05, 'drawers'), (1.05, 3.2, 'pair'), (3.2, 4.25, 'drawers')], 2.12)
     fin(plate_mirror(F, .08, 4.17, 3.24, 6.4), 'mirror_' + R, 'trim', 'Bath 3 mirror', R); toilet(43.52, 29.2, math.pi, 'Bath 3 toilet', R)
     x0, x1, y0, y1, H = 44.6, 47.3, 24.8, 29.2, 1.3; fin(alcove_tub(x0, x1 - .034, y0 + .034, y1 - .034, '+y', H), 'tub_' + R, 'tub', 'Bath 3 tub', R)
     A, B, C = wall(x1, y0, '-x'), wall(x1, y1, '-y'), wall(x0, y0, '+y'); top, bw, d, L = 7.3, H + 3.333, x1 - x0, y1 - y0        # back wall, plumbing wall, far end wall
@@ -277,16 +277,18 @@ def tub_vanity():
     fin([loft([[(u, v, w) for u, w in pts[::-1]] for v in (.004, .024)], 'mirror', F, deg=30)], 'mirror_' + R, 'trim', N + 'mirror', R)
 
 def shower_bath():
-    R = 'showerA'; N = 'Primary shower'; F = wall(52.9, 50.9, '-y'); vanity(R, N + ' bath', F, 2.55, 1.6, [(0, 2.55, 'pair')], 1.27)
-    fin(plate_mirror(F, .05, 2.5, 3.24, 6.4), 'mirror_' + R, 'trim', N + ' bath mirror', R); toilet(54.6, 50.9, math.pi, 'Primary toilet', R)
-    W = wall(54.6, 50.9, '-y'); fin(ceramic_bar(W, -.55, .72, 4.25), 'towel_' + R, 'trim', 'Ceramic towel bar over the toilet', R)
+    R = 'showerA'; N = 'Primary shower'; F = wall(55.65, 50.9, '-y'); vanity(R, N + ' bath', F, 2.14, 1.5, [(0, 2.14, 'pair')], 1.07)
+    fin(plate_mirror(F, .05, 2.09, 3.24, 6.4), 'mirror_' + R, 'trim', N + ' bath mirror', R)
+    # its toilet room: toilet.jpg shows the wall behind the toilet, about 2.8 ft from corner to corner, niche and towel bar on it
+    Q = 'wcshower'; toilet(52.3, 50.9, math.pi, 'Primary toilet, shower bath side', Q)
+    W = wall(52.3, 50.9, '-y'); fin(ceramic_bar(W, -.55, .72, 4.25), 'towel_' + Q, 'trim', 'Ceramic towel bar over the toilet', Q); fan_and_bulb(51.6, 48.4, Q)
     # paper niche: white frame, mullioned upper bay with two rolls, taller bay below (its depth into the wall is not cut)
     u0, u1, w0, w1 = .84, 1.62, 1.55, 2.95; r = lambda i: rr(w0 + i, w1 - i, u0 + i, u1 - i, 0, 0); tw = 'trim_white'
     O = [loft([up(r(0), 0), up(r(0), .045), up(r(.01), .055), up(r(.075), .055), up(r(.085), .045), up(r(.085), .004)], tw, W, deg=40), bx(W, u0 + .08, u1 - .08, .004, .05, 2.42, 2.47, tw, .005, back=False), bx(W, 1.21, 1.25, .004, .05, 2.47, w1 - .08, tw, .005, back=False)]
     q = [(0, .05), (0, .12), (.01, .13), (.27, .13), (.28, .12), (.28, .05)]; O.append(turn(W, 1.405, .14, [(2.475 + z, s) for z, s in q], 'plastic_white', 22))
-    O.append(loft([[(.93 + z, .14 + s * math.cos(TAU * i / 22), 2.68 + s * math.sin(TAU * i / 22)) for i in range(22)] for z, s in q], 'plastic_white', W, cap0=True, deg=40)); fin(O, 'niche_' + R, 'trim', 'Recessed paper niche', R)
-    # shower: fittings on the wall at Y 46.6, windows on the other two walls, half wall with glass toward the toilet, angled glass door
-    top, z0, hx0, hx1, hy = 7.2, .12, 55.42, 55.74, 48.5; S, B, C = wall(59, 46.6, '-x'), wall(59, 50.9, '-y'), Fr((57.02, 46.6, 0), (0, 1, 0), U=(1, 0, 0))
+    O.append(loft([[(.93 + z, .14 + s * math.cos(TAU * i / 22), 2.68 + s * math.sin(TAU * i / 22)) for i in range(22)] for z, s in q], 'plastic_white', W, cap0=True, deg=40)); fin(O, 'niche_' + Q, 'trim', 'Recessed paper niche', Q)
+    # shower: fittings on the wall at Y 46.6, windows on the other two walls, half wall with glass toward the vanity, angled glass door
+    top, z0, hx0, hx1, hy = 7.2, .12, 55.68, 56.0, 48.5; S, B, C = wall(59, 46.6, '-x'), wall(59, 50.9, '-y'), Fr((57.02, 46.6, 0), (0, 1, 0), U=(1, 0, 0))
     obs = {q['d']: q for q in K.CUTS if q['k'] == 'obs'}; wy, wx = obs['Y'], obs['X']            # tile stops at the window openings
     hw = set_uv(K.box('hw', hx0, hx1, hy, 50.898, 0, 3.4, T4, .012), tile_uv(z0))
     fin([hw] + tiled(S, .036, 4.264, z0, top, z0, holes=[(wy['a'] - 46.6, wy['b'] - 46.6, wy['h0'], wy['h1'])]) + tiled(B, 0, 59 - hx1, z0, top, z0, holes=[(59 - wx['b'], 59 - wx['a'], wx['h0'], wx['h1'])]) + tiled(C, .06, 1.98, z0, top, z0), 'showertile', 'shower', N + ' wall tile and half wall (layout approximate)', R)
@@ -301,6 +303,15 @@ def shower_bath():
     X = Fr((57.02, 46.6, 0), (0, 1, 0), U=(-1, 0, 0)); u = -.95; v = .035
     fin(hand_shower(X, u, 6.95, v, 3.4, end=(u + .12, v + .1, 3.72)) + [spin(X, u + .12, 3.72, [(0, .11), (.02, .11), (.05, .07), (.1, .05)], 'chrome', v0=v)] + valve(X, u - .1, 3.15), 'showerfit', 'shower', 'Hand shower, hose and valve', R)
     fin(soap_dish(Fr((57.02, 46.635, 0), (0, 1, 0), U=(-1, 0, 0)), u - .4, 4.75), 'showersoap', 'shower', 'Ceramic soap dish', R)
+def fan_and_bulb(x, y, room):
+    """Exhaust fan grille and a bare bulb in a porcelain holder, on a flat 8 ft ceiling."""
+    C = Fr((x, y, 8), (0, 0, -1), W=(0, 1, 0), U=(1, 0, 0)); O = [bx(C, -.42, .42, .002, .05, -.4, .4, 'plastic_white', .015, back=False)] + [bx(C, -.34, .34, .05, .056, -.3 + i * .1, -.245 + i * .1, 'plastic_gray', 0, back=False) for i in range(7)]
+    fin(O, 'exhaust_' + room, 'lights', 'Bath exhaust fan (position approximate)', room, grp='ceil')
+    D = Fr((x - .1, y + 1.1, 8), (0, 0, -1), W=(0, 1, 0), U=(1, 0, 0)); fin([spin(D, 0, 0, [(0, .19), (.03, .19), (.07, .12), (.13, .1), (.135, .06)], 'porcelain', 26), spin(D, 0, 0, [(.13, .05), (.18, .06), (.26, .115), (.33, .12), (.39, .08), (.41, .02)], 'bulb_glow', 20)], 'bulb_' + room, 'lights', 'Bare bulb in a ceiling holder (position approximate)', room, grp='ceil')
+def tub_toilet_room():
+    R = 'wctub'; toilet(47.7, 26.05, -math.pi / 2, 'Primary toilet, tub bath side (layout approximate)', R); fan_and_bulb(50.4, 25.6, R)
+    fin(wire_shelf(Fr((47.7, 24.65, 0), (1, 0, 0), U=(0, 1, 0)), 1.0, .85, 4.7, 1) + wire_shelf(Fr((47.7, 24.65, 0), (1, 0, 0), U=(0, 1, 0)), 1.0, .85, 5.7, 1), 'wire_wctub', 'trim', 'Corner wire shelves (position approximate)', R)
+    fin(ceramic_bar(wall(49.7, 27.5, '-y'), -.8, .8, 4.3), 'towel_' + R, 'trim', 'Ceramic towel bar (position approximate)', R)
 TAU = 2 * math.pi
 
 # ---------- wire shelving ----------
@@ -324,4 +335,4 @@ def closets():
 
 def build(K):
     _toilet.clear()
-    for f in (bath3, bath4, garden_tub, tub_vanity, shower_bath, closets): f()
+    for f in (bath3, bath4, garden_tub, tub_vanity, shower_bath, tub_toilet_room, closets): f()

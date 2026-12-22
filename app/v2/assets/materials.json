@@ -4,6 +4,8 @@
 "trim_white": {"color": "#e9e8e3", "rough": 0.38},
 "door_white": {"color": "#e8e7e2", "rough": 0.4},
 "floor_tile": {"color": "#ffffff", "rough": 0.25, "tex": "tile16", "tile": [5.417, 5.417]},
+"floor_tile_gray": {"color": "#b4b9bc", "rough": 0.32, "tex": "tile16", "tile": [5.417, 5.417]},
+"floor_tile_beige": {"color": "#f0dcbc", "rough": 0.28, "tex": "tile16", "tile": [5.417, 5.417]},
 "floor_tile_bath": {"color": "#ffffff", "rough": 0.3, "tex": "tilebath", "tile": [4, 4]},
 "carpet_brown": {"color": "#9e8973", "rough": 0.98, "tex": "carpet", "tile": [6, 6]},
 "garage_slab": {"color": "#ffffff", "rough": 0.7, "tex": "slab", "tile": [8, 8]},

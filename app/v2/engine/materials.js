@@ -1,6 +1,7 @@
 // Materials are built from materials.json by name. One instance per (name, atlas, probe, flags) so each can carry its own light atlas and
 // reflection probe; the GPU programs are shared because all differences are uniforms.
 import { T, V3 } from './util.js';
+import { patchItemShaders, itemUniforms } from './itemlight.js';
 const C = T.ShaderChunk; let patched = false;
 const rep = (chunk, a, b) => { if (!C[chunk].includes(a)) { console.warn('shader patch missed', chunk, a.slice(0, 40)); return; } C[chunk] = C[chunk].replace(a, b); };
 
@@ -103,7 +104,7 @@ float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return m
 	{ vec4 wp = modelMatrix * mvPosition; float a = smoothstep( 2., 16., wp.y ), t = uTime * 1.1 + wp.x * .13 + wp.z * .17; mvPosition.xyz += ( vec3( sin( t ), .35 * sin( t * 1.7 + 1. ), cos( t * .8 ) ) * .14 + vec3( sin( t * 3.1 + wp.y * 1.7 ), sin( t * 3.7 + wp.x * 2.3 ), 0. ) * .03 ) * a; }
 #endif
 mvPosition = modelViewMatrix * mvPosition;`);
-  C.clipping_planes_pars_vertex += '\n#ifdef SWAY\nuniform float uTime;\n#endif\n';
+  C.clipping_planes_pars_vertex += '\n#ifdef SWAY\nuniform float uTime;\n#endif\n'; patchItemShaders(C, rep);
 }
 
 const LARGE = { lawn: [2, .34], carpet_brown: [2, .1], driveway: [2, .3], pool_deck: [2, .18], asphalt: [2, .3], mulch: [2, .25], garage_slab: [2, .2], stucco_white: [2, .06], stucco_gray: [2, .08], shingle: [1, .34], ceiling: [2, .02], wall_paint: [2, .02], fence_vinyl: [0, 0], neighbor_roof: [1, .3], neighbor_wall: [1, .1], pool_plaster: [2, .12], swap_roof_charcoal: [1, .3], swap_roof_tile: [1, .22], swap_floor_carpet: [2, .1], swap_floor_concrete: [1, .12] };
@@ -112,16 +113,16 @@ const MEAN = { grass: [90, 112, 55], shingle: [95, 95, 98], asphalt: [80, 80, 82
 const DOUBLE = /leaf|frond|hedge|curtain|lamp_shade|screen_mesh|glass|lawn_blade|fabric|bedding|rug|art_|label|cardboard|water|mirror/;
 
 export class Materials {
-  constructor(E) { this.E = E; this.defs = {}; this.texs = {}; this.cache = new Map(); this.pending = []; this.shared = { uCap: { value: new V3(.1, .11, .12) }, uGlow: { value: new V3(1, 1, 1) }, uGlass: { value: .05 }, uTime: { value: 0 } }; this.cut = null; }
+  constructor(E) { this.E = E; this.defs = {}; this.texs = {}; this.cache = new Map(); this.pending = []; this.shared = { uCap: { value: new V3(.1, .11, .12) }, uGlow: { value: new V3(1, 1, 1) }, uGlass: { value: .05 }, uTime: { value: 0 }, ...itemUniforms() }; this.cut = null; }
   async init(base) { this.base = base; this.defs = await (await fetch(base + 'materials.json')).json(); }
   tex(name, kind, d) {
     const key = name + '_' + kind + '|' + d.tile; if (this.texs[key]) return this.texs[key]; const srcKey = name + '_' + kind; const px = kind === 'n' ? [128, 128, 255, 255] : kind === 'r' ? Array(3).fill(Math.round((d.rough ?? .6) * 255)).concat(255) : [...(MEAN[name] || [205, 200, 192]), 255];
     const t = new T.DataTexture(new Uint8Array(px), 1, 1); t.colorSpace = kind === 'a' ? T.SRGBColorSpace : T.NoColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / d.tile[0], 1 / d.tile[1]); t.offset.y = 1 - 1 / d.tile[1]; t.magFilter = T.LinearFilter; t.minFilter = T.LinearFilter; t.needsUpdate = true; this.texs[key] = t;
-    this.pending.push({ key, srcKey, t, kind }); return t; }
+    this.pending.push({ key, srcKey, t, kind, dir: d.texBase || 'tex/' }); return t; }
   /** Stream the texture images; small ones first is not needed, colour first is. */
   async load(onProgress) {
     const q = this.pending.splice(0).sort((a, b) => 'arn'.indexOf(a.kind) - 'arn'.indexOf(b.kind)); let n = 0; const max = this.E.tier === 'low' ? 512 : 1024, aniso = this.E.tier === 'low' ? 4 : 8; const imgs = {};
-    const one = async p => { try { if (!imgs[p.srcKey]) imgs[p.srcKey] = (async () => { const r = await fetch(this.base + 'tex/' + p.srcKey + '.webp'); if (!r.ok) return null; const b = await r.blob(), o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; let im = await createImageBitmap(b, o);
+    const one = async p => { try { if (!imgs[p.srcKey]) imgs[p.srcKey] = (async () => { const r = await fetch(this.base + p.dir + p.srcKey + '.webp'); if (!r.ok) return null; const b = await r.blob(), o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; let im = await createImageBitmap(b, o);
         if (im.width > max) { const k = max / im.width, im2 = await createImageBitmap(im, { resizeWidth: max, resizeHeight: Math.max(1, Math.round(im.height * k)), resizeQuality: 'high', ...o }); im.close(); im = im2; } return im; })();
         const im = await imgs[p.srcKey]; if (im) { this.swap(p.t, im, aniso); if (p.srcKey === 'grass_a') this.E.grassDirty = true; } } catch (e) { console.warn('texture', p.srcKey, e.message); } n++; onProgress && onProgress(n / (q.length || 1)); };
     const w = Array.from({ length: 6 }, async () => { while (q.length) await one(q.shift()); }); await Promise.all(w);
@@ -129,9 +130,9 @@ export class Materials {
   swap(t, im, aniso) { t.dispose(); t.isDataTexture = false; t.source = new T.TextureSource(im); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = aniso; t.flipY = false; t.needsUpdate = true; this.E.touch(); }
   has(name) { return !!this.defs[name]; }
 
-  /** opt: atlas, probe, clip, over:{color,tex,tile,rough} */
+  /** opt: atlas, probe, clip, over:{color,tex,tile,rough}, item: 1 furniture, 2 rug, 3 small things, dogs (see itemlight.js), ao: geometry has aAO, solo: own instance */
   get(name, opt = {}) {
-    const o = opt.over, key = [name, opt.atlas || '', opt.probe ? opt.probe.id : '', opt.clip ? 1 : 0, opt.batch ? 'b' : '', opt.rough ? 'r' : '', opt.inner ? 'i' : '', o ? JSON.stringify(o) : ''].join('|'); let m = this.cache.get(key); if (m) return m;
+    const o = opt.over, key = [name, opt.atlas || '', opt.probe ? opt.probe.id : '', opt.clip ? 1 : 0, opt.batch ? 'b' : '', opt.rough ? 'r' : '', opt.inner ? 'i' : '', opt.item ? 'f' + opt.item + (opt.ao ? 'a' : '') : '', opt.solo || '', o ? JSON.stringify(o) : ''].join('|'); let m = this.cache.get(key); if (m) return m;
     const E = this.E, d0 = this.defs[name] || { color: '#b9b9b5', rough: .6 }, d = Object.assign({ tile: [1, 1] }, d0, o || {});
     if (name === 'water') return this.water(key, opt);
     const p = { name, color: d.color || '#ffffff', roughness: d.rough ?? .6, metalness: d.metal || 0 }; m = new T.MeshStandardMaterial(p); const def = m.defines; 
@@ -142,10 +143,10 @@ export class Materials {
     else if (/^glass_(obscure|block)/.test(name)) { def.FROST = opt.inner ? 2 : 1; def.FCELL = name === 'glass_block' ? '1.55' : '14.'; def.FBEND = name === 'glass_block' ? '.5' : '0.'; m.lightMap = null; m.transparent = true; m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.depthWrite = false; m.side = T.DoubleSide; m.userData.clear = true; }
     else if ((d.opacity ?? 1) < 1) { m.transparent = true; m.opacity = d.opacity; m.depthWrite = false; if (name === 'screen_mesh') { def.GRAZE = 1; m.opacity = d.opacity * .8; } }
     if (d.emissive || name === 'bulb_glow' || name === 'lamp_shade') { m.emissive.set(d.emissive || '#ffdcb0'); const lamp = /bulb|lamp|_lit/.test(name); m.userData.em = d.emissiveStrength ?? (name === 'lamp_shade' ? 1.2 : 6); m.userData.lamp = lamp; m.emissiveIntensity = lamp ? m.userData.em * E.lampLevel : m.userData.em; }
-    if (/palm_frond|leaf_|^hedge/.test(name)) def.SWAY = 1;
+    if (/palm_frond|leaf_|^hedge/.test(name) && !opt.item) def.SWAY = 1; if (opt.item) { def.ITEM = opt.item; if (opt.ao) def.ITEM_AO = 1; if (opt.probe && opt.probe.out) def.OUTDOOR = 1; if (d.sheen) { def.SHEEN = 1; const c = new T.Color(d.sheenColor || d.color || '#ffffff'); (m.userData.macro ||= {}).uSheen = { value: new V3(c.r, c.g, c.b).multiplyScalar(d.sheen) }; } }
     m.envMap = E.probes.texFor(opt.probe); m.envMapIntensity = 1;
     if (opt.probe) { opt.probe.users.push(m); if (!opt.probe.out && !opt.rough) { def.BOXPROJ = 1; } }
-    const S = this.shared, box = opt.probe && { uBoxMin: { value: opt.probe.min }, uBoxMax: { value: opt.probe.max }, uBoxPos: { value: opt.probe.pos } };
+    const S = this.shared, box = opt.probe && { uBoxMin: { value: opt.probe.min }, uBoxMax: { value: opt.probe.max }, uBoxPos: { value: opt.probe.pos } }; m.userData.box = box;
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, S, box || {}, m.userData.macro || {}); m.userData.sh = sh; }; m.customProgramCacheKey = () => 'v2';
     m.userData.key = key; m.userData.opt = opt; m.userData.base = name; m.userData.side0 = m.side; if (opt.clip) this.applyCut(m); this.cache.set(key, m); if (/^pool_(plaster|tile)$/.test(name)) E.water.under(m); return m;
   }

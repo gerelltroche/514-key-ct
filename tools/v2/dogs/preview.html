@@ -1,0 +1,20 @@
+<!doctype html><meta charset=utf-8><title>dog preview</title><style>body{margin:0}canvas{display:block}</style><canvas id=c></canvas>
+<script type=module>
+// Dogs alone on a floor, for judging looks. Serve the repo root:  tools/v2/dogs/look.mjs does it.
+import { T, V3 } from '/app/v2/engine/util.js'; import { GLTFLoader } from '/app/v2/vendor/three/GLTFLoader.js'; import { MeshoptDecoder } from '/app/v2/vendor/three/meshopt_decoder.module.js'; import { Rig, K, mixPose } from '/app/v2/engine/dogs-rig.js'; import { buildDog, applyRig } from '/app/v2/engine/dogs-fur.js';
+const q = new URLSearchParams(location.search), r = new T.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true }); r.toneMapping = T.AgXToneMapping; r.toneMappingExposure = 1.5;
+const S = window.S = new T.Scene(), env = new T.Scene(); { const box = (x, y, z, w, h, d, col, k) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: new T.Color(col).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); env.add(m); }; box(0, 5, 0, 30, 12, 30, '#cfc6ba', .42); box(-14, 5, 2, .2, 7, 14, '#e8f0ff', 3.6); box(5, 10.8, -4, 6, .2, 6, '#fff1dc', 3.4); box(0, -.9, 0, 30, .2, 30, '#9a7f66', .35); }
+S.environment = new T.PMREMGenerator(r).fromScene(env, .02).texture; S.background = new T.Color('#b9b2a8'); const fl = new T.Mesh(new T.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#a89684', roughness: .8 })); S.add(fl);
+const mk = (d, patch) => { const m = new T.MeshStandardMaterial({ color: d.color, roughness: d.rough, metalness: d.metal || 0 }); if (patch) { m.onBeforeCompile = patch; m.customProgramCacheKey = () => patch.toString().length + '|' + Math.random(); } return m; };
+const meta = await (await fetch('/app/v2/assets/dogs/dogs.json?' + Date.now())).json(), L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder); window.D = {}; window.meta = meta; window.T = T;
+for (const id of (q.get('d') || 'mud,risa').split(',')) { const g = await L.loadAsync(`/app/v2/assets/dogs/${id}.glb?` + Date.now()); const d = buildDog(id, g, meta[id], mk, q.get('tier') || 'high'); S.add(d.group); d.rig = new Rig(id, meta[id]); D[id] = d; }
+window.pose = (id, n, extra = {}, lid) => { const d = D[id], P = Float64Array.from(d.rig.poses[n]); for (const k in extra) P[K[k]] = extra[k]; d.rig.solve(P); applyRig(d, d.rig); d.lids(lid ?? P[K.lid]); d.group.updateMatrixWorld(true); }; window.only = id => { for (const k in D) { D[k].group.visible = k === id; D[k].group.position.set(0, 0, 0); D[k].group.rotation.y = 0; } };
+for (const k in D) pose(k, 'stand');
+if (D.risa && D.mud) { D.risa.group.position.x = -.8; D.mud.group.position.x = .9; }
+import('/app/v2/engine/dogs-mind.js').then(m => { const g = { x0: -30, y0: -30, cell: .25, nx: 240, ny: 240, data: new Uint8Array(57600) }; window.W = { others: [], eye: null, grid: () => g, seats: () => window.SEATS || [], windows: () => [{ X: 0, Y: 6, rot: 0, k: 'slider', room: 'family' }], rooms: [['a', -9, 9, -9, 9, 1]], floor: () => 0 }; window.Mind = m.Mind; window.READY = 1; });
+// play one action:  act('risa', function*(){ yield* this.go(0, 9) }, seconds) then frames with step()
+window.act = (id, f, t, at = [0, 0, 0]) => { const d = D[id], m = d.mind = new Mind(id, d.rig, W, 3); m.place(...at); m.life = f; step(id, t); }; window.step = (id, t) => { const d = D[id], m = d.mind; for (let i = 0; i < t * 60; i++) m.update(1 / 60); const r = m.root; d.group.position.set(r.x, r.y, r.z); d.group.rotation.y = r.a; applyRig(d, d.rig); d.lids(m.lid); d.U.uFloor.value = m.hopping ? -9 : 0; d.group.updateMatrixWorld(true); return [r.x, r.y, r.z, r.a, m.v]; };
+window.track = (id, e, h, w, hh, fov) => { const r = D[id].mind.root; return shot(w, hh, [r.x + e[0], e[1], r.z + e[2]], [r.x, h, r.z], fov); };
+const cam = new T.PerspectiveCamera(30, 1, .05, 100);
+window.shot = (w, h, eye, at, fov = 30) => { r.setSize(w, h, false); cam.aspect = w / h; cam.fov = fov; cam.position.set(...eye); cam.lookAt(...at); cam.updateProjectionMatrix(); r.render(S, cam); return { calls: r.info.render.calls, tris: r.info.render.triangles }; };
+</script>

@@ -1,13 +1,17 @@
 // Everything derived from window.HOUSE: where a fact comes from, age, life left, due dates. No new facts here.
 import { esc, money } from './util.js';
 export const H = window.HOUSE;
+// Parts come through here so that what the owner or the inspection file knows wins over the public data. main.js plugs in the model.
+let source = id => H.C[id]; export const setPartSource = f => { source = f; }; export const C = id => source(id);
 export const NOW = (() => { const d = new Date(); return d.getFullYear() + d.getMonth() / 12 + d.getDate() / 372; })();
 
 const PV = {
   record: ['Record', 'From a public record such as a permit, deed or tax bill'],
   seen: ['Seen', 'Visible in the walkthrough video or listing photos'],
+  own: ['You', 'You wrote it down here'],
+  pack: ['Report', 'From the inspection file you opened'],
   reported: ['Reported', 'Something you were told; not checked'],
-  listing: ['Listing', 'Stated in the for-sale listing; not a public record'],
+  listing: ['Listing', 'From the 2026 listing; not a public record'],
   guess: ['Guess', 'An estimate: typical for the era or inferred from how it looks'],
   unknown: ['Unknown', 'Nothing found yet']
 };
@@ -15,6 +19,7 @@ export const pv = k => { const p = PV[k] || PV.unknown; return `<span class="pv 
 export const PV_KEY = Object.keys(PV).filter(k => k !== 'unknown').map(k => `<li>${pv(k)}<span>${PV[k][1]}</span></li>`).join('');
 
 export function dateBasis(c) {
+  if (c.basis) return c.basis;
   const b = c.yb || '';
   if (c.y == null && !/^Conflict/.test(b)) return 'unknown';
   if (/^Conflict/.test(b)) return 'reported';
@@ -28,7 +33,7 @@ export function whatBasis(c) {
   return dateBasis(c) === 'record' ? 'record' : 'listing';
 }
 export function life(id) {
-  const c = H.C[id];
+  const c = C(id);
   if (!c) return null;
   if (c.y == null || !c.life) return { s: 'unknown', short: c.y == null ? 'Age unknown' : 'No life figure', c };
   const age = Math.max(0, Math.round(NOW - c.y)), a = Math.round(c.y + c.life[0] - NOW), b = Math.round(c.y + c.life[1] - NOW);
@@ -44,7 +49,7 @@ export function lifeBar(id) {
   return `<div class="life ${L.s}" role="img" aria-label="${L.age} years old, typical life ${lifeRange(c.life)}"><i class="rng" style="left:${p(c.life[0])}%;width:${Math.max(1.5, p(c.life[1]) - p(c.life[0]))}%"></i><i class="age" style="width:${p(L.age)}%"></i></div>`;
 }
 export const factBasis = f => /listing/i.test(f[1]) ? 'listing' : 'record'; // reference facts: house/property.md marks the rest as Record
-const SRC = { permit: ['record', "Based on this house's permit"], national: ['guess', 'Published national range'], rough: ['guess', 'Rough trade estimate, not sourced'] };
+const SRC = { permit: ['record', "Based on the 2018 permit for this house"], national: ['guess', 'Published national range'], rough: ['guess', 'Rough trade estimate, not sourced'] };
 export function costLine(id) {
   const k = id && H.cost[id]; if (!k) return '';
   return `<p class="cost"><b>${money(k.lo)} to ${money(k.hi)}</b></p><p class="basis">${SRC[k.src][1]}. ${esc(k.note || '')}</p>`;
@@ -78,14 +83,9 @@ export const roomName = id => { const r = roomOf(id); if (r) return r.n; const q
 export function roomSize(id) { const r = raw(roomOf(id) ? roomOf(id).id : id); if (!r) return null; return { w: r[3] - r[2], d: r[5] - r[4], h: r[7], floor: r[6], note: r[8] || '' }; }
 export const sizeText = id => { const z = roomSize(id); return z ? `${Math.round(z.w)} by ${Math.round(z.d)} ft` : ''; };
 
-export const SEV = { now: 'Act now', plan: 'Plan for it', watch: 'Keep an eye on it' };
-export const fnum = f => +f.id.slice(1);
-// One pin per finding, on a component no other pin uses.
-export const pinComp = (() => {
-  const used = {}, out = {}; const list = [...H.findings].sort((a, b) => (a.c.length === 1 ? 0 : 1) - (b.c.length === 1 ? 0 : 1));
-  list.forEach(f => { const c = f.c.find(x => !used[x]); if (c) { used[c] = 1; out[f.id] = c; } });
-  return out;
-})();
+// Plainer names than the data uses.
+const SYSN = { site: 'Yard, fence and driveway', ext: 'Outside of the house', int: 'Rooms and finishes', struct: 'Slab, walls and framing' };
+export const sysName = id => SYSN[id] || (H.systems.find(s => s.id === id) || {}).n || '';
 export const systemOf = id => H.systems.find(s => s.c.includes(id));
 // Parts spread over the whole house: show the whole view rather than zooming to one spot.
 export const BROAD = new Set(['shingle', 'truss', 'soffit', 'stucco', 'xpaint', 'window', 'duct', 'pex', 'dwv', 'wire', 'slab', 'block', 'framing', 'tile', 'carpet', 'ipaint', 'idoor', 'trim', 'lights', 'fence', 'drive', 'toilet', 'vanity', 'poolpipe', 'deck', 'cage', 'lanai', 'alarm']);

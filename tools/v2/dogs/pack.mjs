@@ -1,0 +1,9 @@
+// Blender GLB -> small meshopt GLB. Uses the packages installed for tools/v2/pack.
+import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url'; import fs from 'node:fs';
+const rq = createRequire(new URL('../pack/pack.mjs', import.meta.url)), im = n => import(pathToFileURL(rq.resolve(n)).href);
+const { NodeIO } = await im('@gltf-transform/core'), { ALL_EXTENSIONS, EXTMeshoptCompression } = await im('@gltf-transform/extensions'), { reorder, quantize, weld } = await im('@gltf-transform/functions'), { MeshoptEncoder } = await im('meshoptimizer');
+await MeshoptEncoder.ready; const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }); const [, , src, dst] = process.argv, doc = await io.read(src);
+// colours and hair direction in 8 bits
+for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) for (const s of ['_COL', '_FX']) { const a = p.getAttribute(s); if (!a) continue; const f = a.getArray(), sg = s === '_FX', o = sg ? new Int8Array(f.length) : new Uint8Array(f.length); for (let i = 0; i < f.length; i++) o[i] = Math.round(Math.max(sg ? -1 : 0, Math.min(1, f[i])) * (sg ? 127 : 255)); p.setAttribute(s, doc.createAccessor().setType('VEC4').setArray(o).setNormalized(true).setBuffer(doc.getRoot().listBuffers()[0])); a.dispose(); }
+await doc.transform(weld(), reorder({ encoder: MeshoptEncoder, target: 'size' }), quantize({ quantizePosition: 13, quantizeNormal: 8, quantizeWeight: 8, quantizationVolume: 'mesh', pattern: /^(POSITION|NORMAL|WEIGHTS_0|JOINTS_0)$/ }));
+doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE }); const b = await io.writeBinary(doc); fs.writeFileSync(dst, b); console.log(dst, b.length, 'bytes');

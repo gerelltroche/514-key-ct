@@ -1,0 +1,117 @@
+// Quotes: ask, chase, enter, compare, accept, book, finish. A target key is 'i~<issue>' or 'j~<job>' (model.js).
+import { register } from '../registry.js';
+import { esc, icon, money, range, short, plural, niceDate, longDay, relDay, isoToday, addDays } from '../util.js';
+import { span, QST, stOf } from '../model.js';
+import { tradeName } from '../trades.js';
+import { H } from '../facts.js';
+import * as W from '../work.js';
+import * as M from '../message.js';
+import { ics } from '../feed.js';
+import { mk, line, list, empty, field, opts, files, tick, stWord } from '../bits.js';
+import { saveFile, shareText } from './data.js';
+
+const cut = a => { const i = a.lastIndexOf('~'); return [a.slice(0, i), a.slice(i + 1)]; };
+const T = (app, k) => app.model.target(k), goOf = t => (t.job ? 'job:' : 'issue:') + t.id;
+const B = (act, n, main, x = '') => `<button class="btn${main ? ' main' : ''}" data-do="${esc(act)}" data-key="${esc(act)}"${x}>${n}</button>`;
+
+// One line per quote; used on the issue and job pages.
+export function quoteBlock(app, t) { const L = [...t.quotes].sort((a, b) => ['yes', 'in', 'asked', 'no'].indexOf(a.st) - ['yes', 'in', 'asked', 'no'].indexOf(b.st));
+  return list(L.slice(0, 5).map(q => { const f = app.model.quoteFacts(q, app.model.today); return line(q.st === 'asked' ? 'quotes:' + t.key : `open:quote~${t.key}~${q.id}`, q.who || 'No name', quoteSub(q, f), { key: 'q' + q.id, late: f.late || f.expired, end: `<b class="amt">${span(q) ? esc(W.amount(q)) : ''}</b>`, cls: q.st === 'no' ? 'off' : '' }); })) + (t.quotes.length > 1 ? `<div class="acts">${B('quotes:' + t.key, t.quotes.filter(q => q.st !== 'asked').length > 1 ? 'Compare side by side' : 'See all quotes')}</div>` : ''); }
+const quoteSub = (q, f) => esc(q.st === 'asked' ? `Asked ${relDay(q.asked || q.d)}${f.late ? '. Time to remind them' : ''}` : [QST[q.st], q.st === 'in' && q.exp && (f.expired ? `Ran out ${niceDate(q.exp)}` : `Good until ${niceDate(q.exp)}`)].filter(Boolean).join('. '));
+
+// ---------- the Quotes tab
+export function quotesTab(app) { const m = app.model, L = m.targets().filter(t => t.quotes.length || ['quotes', 'booked'].includes(t.st)), $ = m.money(), has = (t, s) => t.quotes.some(q => q.st === s);
+  const row = t => { const p = t.quotes.filter(q => q.st === 'in' && span(q)).map(span), yes = t.quotes.find(q => q.st === 'yes'), late = t.quotes.some(q => m.quoteFacts(q, m.today).late); return line(t.st === 'booked' || t.st === 'done' ? goOf(t) : 'quotes:' + t.key, t.t, esc(late ? 'Time to remind someone' : stWord({ ...t, quotes: t.quotes })), { late, lead: mk(t.sev), end: `<b class="amt">${yes ? esc(W.amount(yes)) : p.length ? esc(range({ lo: Math.min(...p.map(x => x.lo)), hi: Math.max(...p.map(x => x.hi)) }, short)) : ''}</b>` }); };
+  const sec = (n, s, A) => A.length ? `<h3 class="gh">${n}<small>${s}</small></h3>${list(A.map(row))}` : '', act = L.filter(t => !['done', 'skip', 'watch'].includes(t.st)), jobs = m.jobs().filter(j => j.open && !j.quotes.length && j.st === 'todo');
+  if (!L.length) return empty('No quotes yet.', 'Open something you want fixed and press Ask for quotes. You get a text to send, and this page keeps track of who has answered, what they charge and when to remind them.', B('goto:fix/list', 'Go to the list', 1)) + jobIdeas(jobs);
+  return moneyStrip($) + sec('Pick one', 'The quotes are in', act.filter(t => t.st !== 'booked' && has(t, 'in') && !has(t, 'asked'))) + sec('Waiting for an answer', '', act.filter(t => t.st !== 'booked' && has(t, 'asked'))) + sec('Not asked yet', '', act.filter(t => t.st === 'quotes' && !t.quotes.length)) + sec('Booked', '', act.filter(t => t.st === 'booked')) + jobIdeas(jobs)
+    + (L.some(t => t.st === 'done') ? `<details class="fold" data-keep="qdone"><summary><b>Finished</b></summary>${list(L.filter(t => t.st === 'done').map(row))}</details>` : ''); }
+const jobIdeas = L => L.length ? `<details class="fold" data-keep="ideas"${L.length <= 8 ? ' open' : ''}><summary><b>Jobs you could ask about</b><small>${L.length}</small></summary>` + list(L.map(j => line('job:' + j.id, j.n, `${plural(j.items.length, 'thing')}${j.idea ? '. Suggested' : ''}`, { lead: mk(j.sev) }))) + '</details>' : '';
+export const moneyStrip = $ => `<dl class="money"><div><dt>Quoted</dt><dd>${$.quoted ? range($.quoted, short) : 'None in'}</dd></div><div><dt>Agreed</dt><dd>${$.agreed ? range($.agreed, short) : '$0'}</dd></div><div><dt>Paid this year</dt><dd>${money(Math.round($.paidYear))}</dd></div></dl>`;
+
+// ---------- one thing's quotes, side by side
+function page(k, app) { const t = T(app, k), m = app.model; if (!t) return null; const c = m.compare(t), wait = t.quotes.filter(q => q.st === 'asked'), p = v => (v / c.max * 100).toFixed(1), L = c.rows.filter(r => r.q.st !== 'no'), no = c.rows.filter(r => r.q.st === 'no');
+  const bar = r => `<div class="bar${r.q.st === 'yes' ? ' yes' : ''}"><span>${esc(r.q.who)}</span><b>${esc(W.amount(r.q))}</b><div class="track">${c.est ? `<i class="est" style="left:${p(c.est.lo)}%;width:${Math.max(1, p(c.est.hi) - p(c.est.lo))}%"></i>` : ''}<i class="q" style="left:${p(r.lo)}%;width:${Math.max(.1, p(r.hi) - p(r.lo))}%"></i></div></div>`;
+  const VS = { above: 'Above our estimate', below: 'Below our estimate', within: 'Within our estimate' }, multi = t.items.length > 1;
+  const col = r => `<div class="col" role="listitem"><p class="who">${esc(r.q.who)}</p><p class="amtbig">${esc(W.amount(r.q))}</p>${r.lowest ? '<p class="chip">Lowest for the same work</p>' : ''}
+    <dl><dt>Against the estimate</dt><dd>${r.vs ? VS[r.vs] : 'No estimate to compare'}</dd>${multi ? `<dt>Covers</dt><dd>${r.missing.length ? `${r.q.covers.length} of ${t.items.length}. <b class="over">Leaves out ${esc(r.missing.map(i => i.t.charAt(0).toLowerCase() + i.t.slice(1)).join(', '))}</b>` : `All ${t.items.length}`}</dd>` : ''}<dt>Includes</dt><dd>${esc(r.q.inc) || 'Not written down'}</dd><dt>Good until</dt><dd>${r.q.exp ? (r.expired ? `<b class="over">Ran out ${niceDate(r.q.exp)}</b>` : niceDate(r.q.exp)) : 'Not said'}</dd>${r.q.note ? `<dt>Note</dt><dd>${esc(r.q.note)}</dd>` : ''}</dl>${r.q.photos && r.q.photos.length ? `<p>${r.q.photos.map((f, n) => `<a data-file="${esc(f)}" href="#">Open file ${n + 1}</a>`).join(' ')}</p>` : ''}
+    ${r.q.st === 'yes' ? `<p class="yes">${icon('check2')}Accepted</p>` : t.st === 'done' ? '' : B(`accept:${k}~${r.q.id}`, 'Accept', 1)}${B(`open:quote~${k}~${r.q.id}`, 'Edit')}</div>`;
+  return { title: 'Quotes', html: `<p class="lead"><button class="linkish" data-do="${esc(goOf(t))}">${esc(t.t)}</button></p>`
+    + (L.length ? `<div class="scale" aria-hidden="true">${L.map(bar).join('')}${c.est ? `<p class="help"><i class="key est"></i>Our estimate, ${range(c.est, short)}${t.items.some(i => !i.cost) ? ', for part of it' : ''}</p>` : ''}</div><div class="cols" role="list" tabindex="0" aria-label="Quotes side by side">${L.map(col).join('')}</div>` : wait.length ? '' : empty('No quotes yet.', 'Two or three quotes for the same work is usually enough to see what is fair.'))
+    + (L.length === 1 && t.st !== 'booked' ? '<p class="help">One more quote for the same work would tell you if this is fair.</p>' : '')
+    + (wait.length ? '<h3>Waiting for an answer</h3>' + list(wait.map(q => { const f = m.quoteFacts(q, m.today); return line(`open:quote~${k}~${q.id}`, q.who, `Asked ${relDay(q.asked || q.d)}. ${f.late ? 'Time to remind them' : 'Reminder ' + relDay(f.chase)}`, { late: f.late, end: '<span class="btnish">Enter</span>', cta: ['Remind', `chase:${k}~${q.id}`], ctaLabel: 'Remind ' + q.who }); })) : '')
+    + (no.length ? `<details class="fold"><summary><b>Turned down</b><small>${no.length}</small></summary>${list(no.map(r => line(`open:quote~${k}~${r.q.id}`, r.q.who, esc(W.amount(r.q)), { cls: 'off' })))}</details>` : '')
+    + (t.st === 'booked' && t.quotes.some(q => q.st === 'yes') ? `<button class="linkish" data-do="unaccept:${k}~${t.quotes.find(q => q.st === 'yes').id}">Change my mind about this one</button>` : ''),
+    foot: t.st === 'booked' ? B('open:bookform~' + k, t.date ? 'Change date' : 'Set date', 1) + B('open:doneform~' + k, 'Mark done') : B('open:quote~' + k, 'Enter a quote', !L.length) + B('open:ask~' + k, 'Ask someone', 0) }; }
+
+// ---------- asking
+const askSt = (app, k) => app.st.ask && app.st.ask.k === k ? app.st.ask : app.st.ask = { k, where: 'area', photos: T(app, k).items.some(i => i.photos.length), when: '', detail: '', address: '', edited: null };
+const message = (app, k, name) => { const a = askSt(app, k), t = T(app, k); return a.edited ?? M.askText(t.items, { name, area: a.where === 'area' ? 'east Orlando' : '', address: a.where === 'address' ? a.address : '', photos: a.photos, when: a.when, detail: a.detail }); };
+function ask(k, app) { const t = T(app, k); if (!t) return null; const a = askSt(app, k), ppl = [...app.store.d.people].sort((x, y) => (y.trade === t.trade) - (x.trade === t.trade) || x.n.localeCompare(y.n)), done = new Set(t.quotes.map(q => q.person || q.who)), txt = message(app, k);
+  return { title: 'Ask for quotes', html: `<p class="lead">${esc(t.t)}${t.items.length > 1 ? `, ${plural(t.items.length, 'thing')}` : ''}. Ask two or three ${t.trade && t.trade !== 'self' ? `people. You want: ${esc(tradeName(t.trade).toLowerCase())}.` : 'people.'}</p>
+    <label class="f"><span>What to send</span><textarea id="asktext" class="msg" rows="6" data-in="asktext" data-key="asktext">${esc(txt)}</textarea></label>
+    <div class="acts"><button class="btn" data-do="copyask">${icon('copy')}Copy</button><button class="btn" data-do="shareask">${icon('share')}Share</button>${a.edited != null ? '<button class="btn" data-do="resetask">Start over</button>' : ''}</div>
+    <details class="fold" data-keep="askopt"><summary><b>Change what it says</b></summary>
+      ${field('Say where', `<select data-in="askwhere" data-key="askwhere">${opts([['area', 'The area only'], ['none', 'Nothing'], ['address', 'The address']], a.where)}</select>`)}${a.where === 'address' ? field('Address', `<input data-in="askaddr" data-key="askaddr" value="${esc(a.address)}" placeholder="Street and number" autocomplete="street-address">`, 'Only goes in this text.') : ''}
+      ${field('When suits you', `<input data-in="askwhen" data-key="askwhen" value="${esc(a.when)}" placeholder="Weekday mornings">`)}${field('One more detail', `<input data-in="askdetail" data-key="askdetail" value="${esc(a.detail)}" placeholder="It started after the last storm">`)}
+      <label class="tick"><input type="checkbox" data-in="askphotos" data-key="askphotos"${a.photos ? ' checked' : ''}><span>Say I can send photos</span></label></details>
+    <h3>Who to ask</h3>${ppl.length ? `<ul class="list">${ppl.map(p => { const was = done.has(p.id) || done.has(p.n); return `<li class="who2"><span><b>${esc(p.n)}</b><small>${was ? 'Asked already' : esc(p.trade ? tradeName(p.trade) : '')}</small></span>${p.phone ? `<a class="btn" data-do="sentto:${esc(k)}~${esc(p.id)}" href="${esc(M.smsLink(p.phone, message(app, k, p.n)))}">Text</a>` : ''}${p.email ? `<a class="btn" data-do="sentto:${esc(k)}~${esc(p.id)}" href="${esc(M.mailLink(p.email, 'Quote for some work', message(app, k, p.n)))}">Email</a>` : ''}${!p.phone && !p.email ? `<button class="btn" data-do="sentto:${esc(k)}~${esc(p.id)}">I asked them</button>` : ''}</li>`; }).join('')}</ul>` : ''}
+    <form data-form="askwho" data-id="${esc(k)}" class="newwho">${field(ppl.length ? 'Someone new' : 'Who did you ask?', '<input name="n" required maxlength="80" placeholder="Name or company" autocomplete="off">')}${field('Phone, if you have it', '<input name="phone" type="tel" maxlength="40" autocomplete="off">')}<button class="btn main">I asked them</button></form>
+    <p class="help">This keeps the date and reminds you in 4 days. Nothing is sent for you.</p>` }; }
+
+// ---------- entering a quote
+function entry(a, app) { let k = a, qid = null; if ((a.match(/~/g) || []).length > 1) [k, qid] = cut(a); const t = T(app, k); if (!t) return null; const q = (qid && t.quotes.find(x => x.id === qid)) || { covers: t.items.map(i => i.id), d: isoToday(), photos: [] }, wait = q.st === 'asked', ppl = app.store.d.people;
+  return { title: qid && !wait ? 'Edit the quote' : 'Enter a quote', html: `<form data-form="quote" data-id="${esc(k)}" data-q="${esc(qid || '')}"><p class="help">${esc(t.t)}</p>
+    ${field('Who it is from', `<input name="who" list="ppl" required maxlength="80" value="${esc(q.who || '')}" autocomplete="off"><datalist id="ppl">${ppl.map(p => `<option value="${esc(p.n)}">`).join('')}</datalist>`)}
+    <div class="pair">${field('Price', `<span class="usd"><input name="lo" inputmode="decimal" required value="${esc(q.amt ?? q.lo ?? '')}"></span>`)}${field('Up to, if it is a range', `<span class="usd"><input name="hi" inputmode="decimal" value="${esc(q.amt == null && q.hi != null && q.hi !== q.lo ? q.hi : '')}"></span>`)}</div>
+    ${t.items.length > 1 ? `<fieldset><legend>What it covers</legend>${t.items.map(i => tick('covers', i.id, q.covers.includes(i.id), i.t)).join('')}</fieldset>` : ''}
+    ${field('What is included', `<textarea name="inc" rows="2" placeholder="Parts, labor, permit, haul away">${esc(q.inc || '')}</textarea>`)}
+    <div class="pair">${field('Date of the quote', `<input name="d" type="date" value="${esc(wait ? isoToday() : q.d || '')}">`)}${field('Good until', `<input name="exp" type="date" value="${esc(q.exp || '')}">`)}</div>
+    <div class="acts">${[14, 30].map(n => `<button type="button" class="btn small" data-do="expin:${n}">${n} days</button>`).join('')}</div>
+    ${field('Your note', `<textarea name="note" rows="2" placeholder="How they came across, when they could start">${esc(q.note || '')}</textarea>`)}
+    <button class="btn main wide">Save the quote</button></form>
+    ${qid ? `<h3>The paper</h3>${files(q.photos, `quote:${k}~${qid}`)}<button class="linkish danger" data-do="dropquote:${esc(k)}~${esc(qid)}">${wait ? 'Take this request back' : 'Delete this quote'}</button>` : '<p class="help">You can attach a photo or PDF of it after you save.</p>'}` }; }
+
+// ---------- booking and finishing
+const book = (k, app) => { const t = T(app, k); return t && { title: 'Book the visit', html: `<form data-form="book" data-id="${esc(k)}"><p class="help">${esc(t.t)}</p>${field('Who is coming', `<input name="who" list="ppl" maxlength="80" value="${esc(t.rec.who || '')}" autocomplete="off"><datalist id="ppl">${app.store.d.people.map(p => `<option value="${esc(p.n)}">`).join('')}</datalist>`)}${field('Date', `<input name="date" type="date" value="${esc(t.date || '')}">`, 'Leave it empty if you do not have one yet.')}<button class="btn main wide">Save</button></form>${t.date ? `<div class="acts"><button class="btn" data-do="calendar:${esc(k)}">${icon('upkeep')}Put it in my calendar</button></div>` : ''}` }; };
+// A part can only start over if the work can replace it: it has a life span.
+const done = (k, app) => { const t = T(app, k); if (!t) return null; const yes = t.quotes.find(q => q.st === 'yes'), cs = [...new Set(t.items.flatMap(i => i.cs || (i.c ? [i.c] : [])))].filter(c => H.C[c] && H.C[c].life); return { title: 'Mark done', html: `<form data-form="done" data-id="${esc(k)}"><p class="help">${esc(t.t)}</p>${field('Done on', `<input name="date" type="date" required max="${isoToday()}" value="${esc(t.date && t.date <= isoToday() ? t.date : isoToday())}">`)}
+    ${field('Who did it', `<input name="who" maxlength="80" value="${esc(t.rec.who || (yes && yes.who) || '')}" placeholder="Leave empty if you did it" autocomplete="off">`)}${field('What you paid', `<span class="usd"><input name="paid" inputmode="decimal" value="${esc(yes && yes.amt != null ? yes.amt : '')}"></span>`, yes && yes.amt == null ? 'They quoted ' + esc(W.amount(yes)) + '.' : 'Leave it empty if it cost nothing.')}
+    ${cs.length ? `<fieldset><legend>Was something replaced with a new one?</legend>${cs.map(c => tick('new', c, false, H.C[c].n, 'Its age starts over')).join('')}</fieldset>` : ''}<button class="btn main wide">Mark done</button></form>` }; };
+
+const price = s => { const v = parseFloat(String(s || '').replace(/[$,\s]/g, '')); return Number.isFinite(v) && v >= 0 ? v : null; };
+const name = s => String(s || '').trim();
+const personFor = (app, who) => app.store.d.people.find(p => p.n.toLowerCase() === who.toLowerCase());
+// Return to the page under the form, or open the target if there is none.
+const leave = (app, t) => { app.st.stack.pop(); const x = app.top(); x ? app.render() : app.open(...goOf(t).split(/:(.*)/s)); };
+const refresh = app => { const a = app.st.ask, e = document.querySelector('#asktext'); if (e && a.edited == null) e.value = message(app, a.k); };
+register({
+  actions: {
+    quotes(k, app) { app.open('quotes', k); }, bookform(k, app) { app.open('bookform', k); }, doneform(k, app) { app.open('doneform', k); },
+    chase(a, app) { app.open('chase', a); }, async copyask(_, app) { await copy(app, document.querySelector('#asktext').value); }, shareask(_, app) { shareText(app, document.querySelector('#asktext').value); }, resetask(_, app) { app.st.ask.edited = null; app.render(); },
+    sentto(a, app) { const [k, pid] = cut(a), p = app.store.get('people', pid), t = T(app, k); setTimeout(() => { app.undoable(`Noted: asked ${p.n} today`, () => W.asked(t, { who: p.n, person: p.id, msg: message(app, k, p.n) })); app.render(); }, 60); }, // let the link open Messages first
+    accept(a, app) { const [k, q] = cut(a), t = T(app, k), w = t.quotes.find(x => x.id === q).who; let r; app.undoable(`Accepted ${w}`, () => { r = W.accept(t, q); }); if (r.left.length) app.toast(`Accepted ${w}. ${plural(r.left.length, 'thing')} not in this quote went back to To do.`, { undo: app.undo, ms: 9000 }); app.render(); app.open('accepted', `${k}~${q}`); },
+    unaccept(a, app) { const [k, q] = cut(a); app.undoable('Open to other quotes again', () => W.unaccept(T(app, k), q)); app.render(); },
+    dropquote(a, app) { const [k, q] = cut(a); app.st.stack.pop(); app.undoable('Removed', () => app.store.dropQuote(W.holder(T(app, k)), q)); app.render(); },
+    expin(n, app, el) { const f = el.closest('form'); f.elements.exp.value = addDays(f.elements.d.value || isoToday(), +n); },
+    calendar(k, app) { const t = T(app, k); saveFile(new Blob([ics([{ id: t.id, d: t.date, t: `${t.rec.who ? t.rec.who + ': ' : ''}${t.t}`, note: t.items.map(i => i.t).join('\n') }])], { type: 'text/calendar' }), 'visit.ics'); },
+    async copytext(_, app) { await copy(app, document.querySelector('#msg').value); }, sentchase(a, app) { const [k, q] = cut(a); setTimeout(() => { W.chased(T(app, k), q); app.back(); app.toast('Noted. Next reminder in 4 days.'); }, 60); }
+  },
+  inputs: { asktext(v, app) { app.st.ask.edited = v; }, askaddr(v, app) { app.st.ask.address = v; refresh(app); }, askwhen(v, app) { app.st.ask.when = v; refresh(app); }, askdetail(v, app) { app.st.ask.detail = v; refresh(app); } },
+  changes: { askwhere(v, app) { app.st.ask.where = v; app.st.ask.edited = null; app.render(); }, askphotos(v, app, e) { app.st.ask.photos = e.checked; app.st.ask.edited = null; app.render(); }, askwhen(v, app) { app.render(); }, askdetail(v, app) { app.render(); }, askaddr(v, app) { app.render(); } },
+  forms: {
+    askwho(d, app, f) { const n = name(d.get('n')); if (!n) return; const t = T(app, f.dataset.id); let p = personFor(app, n); if (!p) p = app.store.put('people', { n, trade: t.trade || null, phone: name(d.get('phone')), email: '', note: '' }); W.asked(t, { who: p.n, person: p.id, msg: message(app, t.key, p.n) }); f.reset(); app.toast(`Noted: asked ${n} today`); app.render(); },
+    quote(d, app, f) { const t = T(app, f.dataset.id), lo = price(d.get('lo')), hi = price(d.get('hi')), who = name(d.get('who')); if (lo == null) { app.toast('Enter the price as a number.'); return f.elements.lo.focus(); } if (hi != null && hi < lo) { app.toast('The second price should be the higher one.'); return f.elements.hi.focus(); }
+      const covers = t.items.length > 1 ? d.getAll('covers') : t.items.map(i => i.id); if (!covers.length) return app.toast('Tick at least one thing it covers.'); let p = personFor(app, who); if (!p) p = app.store.put('people', { n: who, trade: t.trade || null, phone: '', email: '', note: '' });
+      const isNew = !f.dataset.q, q = W.gotQuote(t, { ...(f.dataset.q ? { id: f.dataset.q } : {}), who: p.n, person: p.id, amt: hi == null || hi === lo ? lo : null, lo: hi != null && hi !== lo ? lo : null, hi: hi != null && hi !== lo ? hi : null, d: d.get('d') || isoToday(), exp: d.get('exp') || null, covers, inc: name(d.get('inc')), note: name(d.get('note')) });
+      app.st.stack.pop(); const x = app.top(); if (x && x.v === 'quotes') app.render(); else app.open('quotes', t.key); app.toast(isNew ? 'Quote saved' : 'Saved'); return q; },
+    book(d, app, f) { const t = T(app, f.dataset.id), date = d.get('date') || null; W.book(t, date, name(d.get('who'))); leave(app, t); app.toast(date ? `Booked for ${longDay(date)}` : 'Booked'); },
+    done(d, app, f) { const t = T(app, f.dataset.id), paid = price(d.get('paid')); app.undoable('Done. It is in the house history now.', () => W.finish(t, { date: d.get('date'), who: name(d.get('who')), paid, renewed: d.getAll('new') })); leave(app, t); }
+  },
+  details: {
+    quotes: page, ask: { render: ask, onClose: app => { app.st.ask = null; } }, quote: { render: entry, full: true }, bookform: book, doneform: done,
+    chase(a, app) { const [k, q] = cut(a), t = T(app, k), x = t && t.quotes.find(y => y.id === q); if (!x) return null; const p = app.store.get('people', x.person) || {}, txt = M.chaseText(x.who, t.items); return { title: `Remind ${x.who}`, html: `<p class="help">Asked ${relDay(x.asked || x.d)}. ${esc(t.t)}</p><textarea id="msg" class="msg" rows="4" aria-label="Text to send">${esc(txt)}</textarea><div class="acts">${p.phone ? `<a class="btn main" data-do="sentchase:${esc(a)}" href="${esc(M.smsLink(p.phone, txt))}">Text ${esc(x.who)}</a><a class="btn" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">Call</a>` : ''}${p.email ? `<a class="btn" data-do="sentchase:${esc(a)}" href="${esc(M.mailLink(p.email, 'The quote', txt))}">Email</a>` : ''}<button class="btn" data-do="copytext">${icon('copy')}Copy</button><button class="btn" data-do="sentchase:${esc(a)}">I reminded them</button></div>` }; },
+    accepted(a, app) { const [k, q] = cut(a), t = T(app, k), x = t && t.quotes.find(y => y.id === q); if (!x) return null; const p = app.store.get('people', x.person) || {}, txt = M.acceptText(x.who, t.items, W.amount(x)), no = t.quotes.filter(y => y.st === 'no').map(y => y.who); return { title: `You picked ${x.who}`, html: `<p class="help">${no.length ? `${esc(no.join(' and '))} ${no.length > 1 ? 'are' : 'is'} marked as no. ` : ''}Tell ${esc(x.who)}, then set the date.</p><textarea id="msg" class="msg" rows="3" aria-label="Text to send">${esc(txt)}</textarea><div class="acts">${p.phone ? `<a class="btn" href="${esc(M.smsLink(p.phone, txt))}">Text ${esc(x.who)}</a>` : ''}<button class="btn" data-do="copytext">${icon('copy')}Copy</button></div>${book(k, app).html.replace(/<p class="help">.*?<\/p>/, '<h3>When are they coming?</h3>')}` }; }
+  }
+});
+async function copy(app, s) { try { await navigator.clipboard.writeText(s); app.toast('Copied'); } catch (e) { const t = document.querySelector('#asktext,#msg'); if (t) { t.focus(); t.select(); } app.toast('Press and hold the text to copy it.'); } }
