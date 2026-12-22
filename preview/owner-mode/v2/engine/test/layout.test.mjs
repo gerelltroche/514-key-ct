@@ -1,6 +1,6 @@
 // node app/v2/engine/test/layout.test.mjs   Pure layout and walking logic.
 import assert from 'node:assert/strict';
-import { rect, overlap, snapMove, snapRot, toWall, clearance, doorHits, clean, repair, riders, carry, History, facing, spin, turn, norm, tucked, clash } from '../layout.js';
+import { rect, overlap, snapMove, snapRot, toWall, clearance, doorHits, clean, repair, riders, carry, History, facing, spin, turn, norm, tucked, clash, inSight } from '../layout.js';
 import { Grid, mergeLines, sliceTri, cutsOff } from '../nav.js';
 const near = (a, b, t, m) => assert.ok(Math.abs(a - b) <= t, `${m}: ${a} vs ${b}`);
 const R = (X, Y, w, d, rot = 0, t = 3, h = 0, place = 'floor') => rect({ X, Y, w, d, t, h, rot }, place);
@@ -36,4 +36,7 @@ const room = [wall(0, 0, 12, 0, 0, 1, 'e'), wall(0, 10, 12, 10, 0, -1, 'w'), wal
 { const t = R(5, 5, 6, 3), T = { cat: 'tables', id: 't' }, C = { cat: 'chairs', id: 'c' }; assert.ok(tucked(R(5, 3.2, 1.6, 1.7), C, t, T), 'tucked in'); assert.ok(!tucked(R(5, 5, 1.6, 1.7), C, t, T), 'in the middle of the table is not'); assert.ok(!tucked(R(5, 3.2, 1.6, 1.7), { cat: 'plants', id: 'p' }, t, T)); assert.deepEqual(clean({ item: 'x', X: 1, Y: 1, real: { n: 'A', w: 84, d: '37', bad: 1 } }).real, { w: 84, d: 37, n: 'A' }); }
 { const L = { id: 'sectional-right', w: 104, d: 64, cat: 'sofas' }, C = { id: 'c', w: 36, d: 24, cat: 'tables' }, sofa = R(10, 10, 104 / 12, 64 / 12); assert.ok(!clash(sofa, L, R(8.6, 8.3, 3, 1.7), C), 'coffee table in the open corner of an L'); assert.ok(clash(sofa, L, R(12.5, 8.3, 3, 1.7), C), 'but not in the chaise'); assert.ok(clash(sofa, { ...L, id: 'x' }, R(8.6, 8.3, 3, 1.7), C)); }
 { const a = snapMove(R(5, 9.6, 7, 3), room, [], {}, { grab: .3, solid: true }); near(9.6 + a.dy, 8.48, .001, 'a wall pushes back'); }
+{ const door = [wall(10, 0, 10, 4, 1, 0, 'a'), wall(10, 7, 10, 12, 1, 0, 'b')]; assert.ok(inSight(5, 5.5, R(15, 5.5, 2, 2), door) && !inSight(5, 5.5, R(12, 1.5, 2, 2), door) && inSight(5, 2, R(5.5, 2, 2, 2), door), 'seen through the doorway only'); }
 console.log('layout ok');
+// ids from a file go into page markup: anything odd gets a new one, and an odd item name is dropped
+{ const l = repair([{ id: '"><img>', item: 'sofa', X: 1, Y: 1 }, { item: 'sofa', X: 1, Y: 1 }, { id: 'a', item: '../x"', X: 1, Y: 1 }, { id: 'b', box: { n: 'B', w: 1, d: 1, h: 1 }, X: 1, Y: 1 }]); assert.equal(l.length, 3); assert.ok(l.every(q => /^[\w-]+$/.test(q.id))); }

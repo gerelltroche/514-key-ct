@@ -44,20 +44,21 @@ export const mixPose = (a, b, t, o = new Float64Array(a.length)) => { for (let i
 function makePoses(R) {
   const big = R.id === 'risa', a = R.at, S = a.hips.y, out = {}, rest = R.rest, tail = big ? { tp: -4, tc: -3, ts: 0 } : { tp: 16, tc: 44, ts: 26 }, neck = big ? { np: 6, lp: -6 } : { np: 4, lp: 2 };
   const mk = (name, o, base) => { const P = Float64Array.from(base || rest); for (const k in o) { if (k in K) P[K[k]] = o[k]; else if (k === 'F' || k === 'H') for (const s of 'LR') for (const q in o[k]) P[K[k + s + q]] = o[k][q] * (q === 'x' || q === 'yaw' ? (s === 'L' ? 1 : -1) : 1); }
+    if (o.tall) { let a0 = 10, a1 = 88; for (let i = 0; i < 24; i++) { P[K.hp] = (a0 + a1) / 2; R.solve(P); if (R.p.armL.y < R.at.armL.y * o.tall) a0 = P[K.hp]; else a1 = P[K.hp]; } }   // sit up until the front legs are straight
     if (o.front != null) { R.solve(P); const z0 = o.keep != null ? P[K.hz] : 0; for (const s of 'LR') P[K['F' + s + 'z']] = R.at['arm' + s].z * 0 + R.p['arm' + s].z + o.front; if (o.keep) { const dz = rest[K.FLz] + o.keep - P[K.FLz]; P[K.hz] += dz; for (const l of LEGS) P[K[l + 'z']] += dz; } } return out[name] = P; };
   // turn the neck until the head joint sits at a point
   const aim = (P, x, y, z) => { let bp = P[K.np], bw = P[K.nw]; const f = (a, b) => { P[K.np] = a; P[K.nw] = b; R.solve(P); const h = R.p.head; return (h.x - x) ** 2 + (h.y - y) ** 2 + (h.z - z) ** 2 + (a * a + b * b) * 1e-7; }; let e = f(bp, bw); for (let s = 32; s > .5; s /= 2) for (let k = 0, go = true; go && k < 12; k++) { go = false; for (const [a, b] of [[s, 0], [-s, 0], [0, s], [0, -s]]) { const p = clamp(bp + a, -150, 60), w = clamp(bw + b, -120, 120), q = f(p, w); if (q < e) { e = q; bp = p; bw = w; go = true; } } } P[K.np] = bp; P[K.nw] = bw; R.solve(P); P.miss = Math.sqrt(e); return P; };
   mk('stand', { ...tail, ...neck });
   if (big) {
-    mk('sit', { ...neck, tp: -38, tc: -8, hy: .47, hz: -.36, hp: 60, sp: -25, np: -8, front: -.10, keep: .0001, H: { x: .235, y: .10, z: .14, hk: 78, ab: 16, yaw: 14 }, F: { x: .15 } });
-    mk('sphinx', { tp: -86, tc: -8, ts: 24, hy: .33, hz: -.40, hp: 9, sp: 4, np: 2, lp: -4, front: .60, F: { x: .20, y: .065, hk: 74, ab: 5 }, H: { x: .33, y: .085, z: -.12, hk: 80, ab: 20, yaw: 14 } });
-    mk('rest', { np: -112, lp: -7, sp: -4, F: { x: .235 } }, out.sphinx);   // chin down between the paws
+    mk('sit', { ...neck, tp: -38, tc: -8, hy: .43, hz: -.36, hp: 70, sp: -36, np: -10, tall: .985, front: -.16, keep: .0001, H: { x: .235, y: .10, z: .14, hk: 78, ab: 16, yaw: 14 }, F: { x: .17 } });
+    mk('sphinx', { tp: -86, tc: -8, ts: 24, hy: .36, hz: -.40, hp: 6, hr: -20, sp: 6, sr: 18, np: 2, lp: -4, front: .66, F: { x: .20, y: .10, hk: 80, ab: 4 }, H: { x: .28, y: .10, z: -.36, hk: 84, ab: 75, yaw: 24 }, HRab: 28 });
+    mk('rest', { np: -112, lp: -5, sp: -2, F: { x: .20 } }, out.sphinx);   // chin down on the paws
     mk('bow', { tp: -10, tc: -6, hy: 1.50, hz: -.50, hp: -33, sp: 12, np: 44, lp: 8, front: .52, F: { y: .07, hk: 62, x: .2 }, H: { z: -.86 } });
     mk('hindstretch', { hz: -.30, hy: 1.50, hp: 4, sp: 8, np: 12, lp: 14, HLz: -1.20, HLy: .15, HLhk: -52, HLpit: -60 }, out.stand);
     mk('sniff', { np: -82, lp: -52, sp: -10, hp: -2, tp: 4 }, out.stand);
   } else {
-    mk('sit', { ...tail, ts: 20, ...neck, hy: .225, hz: -.17, hp: 48, sp: -14, np: -14, front: -.05, keep: .0001, H: { x: .165, y: .05, z: .09, hk: 72, ab: 22, yaw: 20 }, F: { x: .115 } });
-    mk('sphinx', { tp: 34, tc: 40, ts: 40, hy: .215, hz: -.24, hp: 5, sp: 4, np: 6, lp: 0, front: .20, F: { x: .135, y: .045, hk: 66, ab: 6 }, H: { x: .205, y: .045, z: -.10, hk: 78, ab: 26, yaw: 18 } });
+    mk('sit', { ...tail, ts: 20, ...neck, hy: .225, hz: -.17, hp: 40, sp: -16, np: -6, tall: .97, front: -.07, keep: .0001, H: { x: .165, y: .05, z: .09, hk: 72, ab: 22, yaw: 20 }, F: { x: .115 } });
+    mk('sphinx', { tp: 34, tc: 40, ts: 40, hy: .215, hz: -.24, hp: 5, sp: 4, np: 6, lp: 0, front: .20, F: { x: .135, y: .048, hk: 66, ab: 6 }, H: { x: .205, y: .048, z: -.10, hk: 78, ab: 26, yaw: 18 } });
     mk('rest', { np: -66, lp: -4, sp: -4, F: { x: .155 } }, out.sphinx);
     mk('bow', { tp: 0, tc: 30, hy: .50, hz: -.27, hp: -26, sp: 10, np: 36, lp: 8, front: .19, F: { y: .047, hk: 58 }, H: { z: -.38 } });
     mk('hindstretch', { hz: -.17, hy: .48, np: 10, lp: 12, HLz: -.52, HLy: .07, HLhk: -46, HLpit: -50 }, out.stand);
@@ -65,16 +66,15 @@ function makePoses(R) {
   }
   const w = big ? { r: .235, fx: -.92, hx: -.98, fz: .52, hzz: -.80, hp: 78 } : { r: .195, fx: -.33, hx: -.36, fz: .27, hzz: -.42, hp: 78 }, wx = big ? .06 : .03;
   // flat out on the left side: the roll carries the legs with it
-  const sideUp = big ? .36 : .17; mk('side', { tp: big ? -70 : 20, tc: big ? -8 : 24, ts: 0, hx: wx, hy: w.r, hz: -.36 * (big ? 1 : .6), hp: 0, hr: -82, sp: 0, sr: 0, np: big ? -38 : -10, nw: 0, lp: 0, lw: 0, lr: -84, tl: -82 });
-  { const P = out.side; const z0 = P[K.hz]; for (const [l, x, y, z] of [['FL', w.fx, .06, w.fz], ['FR', w.fx * .93, sideUp * .62, w.fz + .10 * S], ['HL', w.hx, .06, z0 - .28 * S], ['HR', w.hx * .93, sideUp * .62, z0 - .12 * S]]) { P[K[l + 'x']] = x; P[K[l + 'y']] = y; P[K[l + 'z']] = z; } }
-  // curled up: rolled half over, spine bent round, nose to the hocks
-  mk('curl', { tp: big ? -80 : 10, tc: big ? 0 : 20, ts: -60, hx: big ? .20 : .07, hy: big ? .27 : .19, hz: big ? -.34 : -.17, hp: 2, hw: big ? 34 : 26, hr: -30, sp: big ? -34 : -30, sw: big ? -84 : -62, sr: 6, np: big ? -96 : -50, nw: big ? -60 : -46, lp: -14, lw: big ? -178 : -128, lr: -14, lid: 1 });
-  { const P = out.curl, k = S / 1.6; for (const [l, x, y, z, yw] of [['FL', -.40, .07, .36, -80], ['FR', -.52, .07, .20, -96], ['HL', -.34, .08, -.02, -40], ['HR', -.44, .09, -.16, -52]]) { const kk = big ? 1 : .42; P[K[l + 'x']] = x * kk; P[K[l + 'y']] = y * (big ? 1 : .62); P[K[l + 'z']] = z * kk; P[K[l + 'yaw']] = yw; P[K[l + 'hk']] = l[0] === 'F' ? 70 : 80; } }
-  aim(out.curl, ...(big ? [-.48, .34, .42] : [-.13, .235, .30]));
-  aim(out.rest, ...(big ? [0, .29, 1.24] : [0, .245, .56]));
+  const sideUp = big ? .36 : .17; mk('side', { tp: big ? -70 : 20, tc: big ? -8 : 24, ts: 0, hx: wx, hy: w.r, hz: -.36 * (big ? 1 : .6), hp: 0, hr: -82, sp: 0, sr: 0, np: big ? -66 : -16, nw: 0, lp: 0, lw: 0, lr: -84, tl: -82 });
+  { const P = out.side; const z0 = P[K.hz]; for (const [l, x, y, z] of [['FL', w.fx, big ? .13 : .07, w.fz], ['FR', w.fx * .93, sideUp * .62, w.fz + .10 * S], ['HL', w.hx, big ? .12 : .07, z0 - .28 * S], ['HR', w.hx * .93, sideUp * .62, z0 - .12 * S]]) { P[K[l + 'x']] = x; P[K[l + 'y']] = y; P[K[l + 'z']] = z; } }
+  // curled up: over on one hip, back bent round, chin on her own paws with the nose toward the tail
+  mk('curl', big ? { tp: -84, tc: 0, ts: -58, hx: .16, hy: .35, hz: -.34, hp: 2, hw: 38, hr: -20, sp: -10, sw: -88, sr: 18, np: -112, nw: -20, lp: -4, lw: -104, lr: 0, lid: 1, HLx: .20, HLy: .10, HLz: -.06, HLhk: 84, HLab: -14, HLyaw: 4, HRx: -.24, HRy: .10, HRz: -.10, HRhk: 84, HRab: 26, HRyaw: -16 } : { tp: -20, tc: 30, ts: -70, hx: .05, hy: .20, hz: -.20, hp: 3, hw: 30, hr: -16, sp: -2, sw: -56, sr: 14, np: -60, nw: -30, lp: -3, lw: -88, lr: 0, lid: 1, HLx: .10, HLy: .05, HLz: -.02, HLhk: 78, HLab: 20, HLyaw: -10, HRx: -.17, HRy: .05, HRz: -.10, HRhk: 78, HRab: 24, HRyaw: -30 });
+  { const P = out.curl, c = (P[K.hw] + P[K.sw]) * D, f = [Math.sin(c), Math.cos(c)], n = big ? .62 : .17; R.solve(P); const at = []; for (const s of 'LR') { const a = R.p['arm' + s], x = a.x + f[0] * n, z = a.z + f[1] * n; P[K['F' + s + 'x']] = x; P[K['F' + s + 'y']] = big ? .10 : .048; P[K['F' + s + 'z']] = z; P[K['F' + s + 'yaw']] = c / D; P[K['F' + s + 'hk']] = big ? 80 : 66; at.push(x, z); } const k = big ? .16 : .06; aim(P, (at[0] + at[2]) / 2 - f[0] * k + .1 * (big ? 1 : .3), big ? .33 : .24, (at[1] + at[3]) / 2 - f[1] * k); }
+  aim(out.rest, ...(big ? [0, .33, 1.20] : [0, .245, .56]));
   out.scratch = Float64Array.from(out.sit); { const P = out.scratch, q = (k, v) => { P[K[k]] = v; }; q('hr', big ? -9 : -7); q('hw', 8); q('lr', big ? -26 : -20); q('lw', -16); q('np', big ? -26 : -16); q('HRx', -(big ? .30 : .17)); q('HRy', big ? .98 : .36); q('HRz', big ? .30 : .12); q('HRhk', 20); q('HRpit', 10); q('HRab', 30); }
   // a foot asked to go further than the leg allows goes as far as it can
-  for (const n in out) for (let i = 0; i < 4; i++) { R.solve(out[n]); if (R.err < 1e-4) break; for (const l of LEGS) { const p = R.p['paw' + l]; out[n][K[l + 'x']] = p.x; out[n][K[l + 'y']] = Math.max(p.y, big ? .06 : .045); out[n][K[l + 'z']] = p.z; } }
+  for (const n in out) for (let i = 0; i < 4; i++) { R.solve(out[n]); if (R.err < 1e-4) break; for (const l of LEGS) { const p = R.p['paw' + l]; out[n][K[l + 'x']] = p.x; out[n][K[l + 'y']] = Math.max(p.y, big ? .095 : .046); out[n][K[l + 'z']] = p.z; } }
   // the same rests on the other side
   for (const n of ['side', 'curl']) { const a = out[n], b = out[n + '2'] = Float64Array.from(a); for (const k of ['hx', 'hw', 'hr', 'sw', 'sr', 'nw', 'lw', 'lr', 'ts', 'tl']) b[K[k]] = -a[K[k]]; for (const l of LEGS) for (const k of ['x', 'y', 'z', 'pit', 'hk', 'ab', 'yaw']) b[K[l + k]] = a[K[l[0] + (l[1] === 'L' ? 'R' : 'L') + k]] * (k === 'x' || k === 'yaw' ? -1 : 1); }
   return out; }

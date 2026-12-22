@@ -42,10 +42,12 @@ export function makeScene(app) {
   function setSun() { eng('setLight', { ...st.light }); st.sunInfo = eng('setSunStudy', { ...st.sun }) || null; st.lastSun = { ...st.sun }; }
   function heat() { if (!st.heat) return eng('setStatus', null); const m = {}; Object.keys(H.C).forEach(id => m[id] = HEAT[life(id).s]); eng('setStatus', m); }
   function viewRoom(id) { const r = raw(id), z = roomSize(id); if (st.mode === 'walk' || st.mode === 'outside') setMode('doll', false); eng('focusPoint', [(r[2] + r[3]) / 2, (r[4] + r[5]) / 2, 1], Math.max(z.w, z.d) * .6); if (st.mode === 'doll') st.roof = false; show(); }
-  function stand(id) { keep(); st.room = id; if (st.mode !== 'walk') { st.mode = 'walk'; st.roof = true; st.cut = null; engMode(); show(); } eng('goRoom', id, { fly: !reduced() }); app.tip('walk', 'Drag to look around. Tap the floor to move.'); }
+  function stand(id) { keep(); st.room = id; if (st.mode !== 'walk') { st.mode = 'walk'; st.roof = true; st.cut = null; engMode(); show(); } eng('goRoom', id, { fly: !reduced() }); if (app.chrome) app.chrome(); app.tip('walk', 'Drag to look around. Tap the floor to move.'); }
   function setFinish(k, id) { if (!id || id === 'asis') { delete st.finishes[k]; store.setMap('finishes', k, null); } else { st.finishes[k] = id; store.setMap('finishes', k, id); } eng('setFinish', k, Finish.optOf(k, st.finishes[k]) || null); applied = Object.keys(st.finishes); }
   let applied = [];
-  function applyAll(link) { engMode(); show(); eng('setFurniture', st.furn); st.sun ? setSun() : setLight(); for (const k of applied) if (!st.finishes[k]) eng('setFinish', k, null); applied = Object.keys(st.finishes); applied.forEach(k => eng('setFinish', k, Finish.optOf(k, st.finishes[k])));
+  /** st.finishes was replaced: put back what is gone, show the rest. */
+  function setFinishes() { for (const k of applied) if (!st.finishes[k]) eng('setFinish', k, null); applied = Object.keys(st.finishes); applied.forEach(k => eng('setFinish', k, Finish.optOf(k, st.finishes[k]))); }
+  function applyAll(link) { engMode(); show(); eng('setFurniture', st.furn); st.sun ? setSun() : setLight(); setFinishes();
     if (link && link.pose && typeof link.pose === 'object') hush(() => eng('setPose', link.pose)); else if (link && st.mode === 'walk') eng('goRoom', st.room || 'gallery', { fly: false }); show(); }
-  return { hush, get quiet() { return quiet > 0; }, spot, inside, engMode, show, setMode, borrow, giveBack, keep, pick, atComp, atPoint, atRoom, atIssue, pinAt, setLight, setSun, heat, viewRoom, stand, setFinish, applyAll, roomOf, clamp };
+  return { hush, get quiet() { return quiet > 0; }, spot, inside, engMode, show, setMode, borrow, giveBack, keep, pick, atComp, atPoint, atRoom, atIssue, pinAt, setLight, setSun, heat, viewRoom, stand, setFinish, setFinishes, applyAll, roomOf, clamp };
 }

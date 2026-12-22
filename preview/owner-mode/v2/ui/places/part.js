@@ -2,7 +2,7 @@
 import { register } from '../registry.js';
 import { H, C, pv, dateBasis, whatBasis, life, lifeBar, lifeRange, costLine, everyText } from '../facts.js';
 import { photos } from './rooms.js';
-import { esc, icon, money, niceDate, isoToday, plural, later } from '../util.js';
+import { esc, icon, money, niceDate, isoToday, plural, later, readPrice } from '../util.js';
 import { issueRow, list, line, field, files } from '../bits.js';
 const say = t => t.replace(/the video|your video/g, 'the video').replace(/the report you shared/g, 'an earlier report');
 function part(id, app, hit) { const label = hit && hit.label, slot = hit && hit.slot, c = C(id); if (!c) return null; const L = life(id), own = app.store.d.parts[id] || {}, I = app.model.issues().filter(i => (i.cs || [i.c]).includes(id)), open = I.filter(i => i.open), ts = H.tasks.filter(t => t.c === id), hist = app.model.history().filter(h => h.c.includes(id)), permits = [...new Set((JSON.stringify([H.C[id].yb, c.note]) + '').match(/\b[A-Z]{1,2}\d{8}\b/g) || [])], later = L.s === 'unknown' && c.life;
@@ -21,4 +21,4 @@ register({ details: { comp: { render: part, look: (id, app) => app.scene.atComp(
   actions: { comp(id, app) { app.open('comp', id); }, delwork(id, app) { app.undoable('Removed', () => app.store.remove('work', id)); app.render(); } },
   inputs: { partnote(v, app, e) { later('p' + e.dataset.id, () => app.store.setPart(e.dataset.id, { note: v })); } },
   forms: { partyear(d, app, f) { const y = +d.get('yr'), now = new Date().getFullYear(); if (d.get('yr') && (y < 1990 || y > now)) return app.toast(`Enter a year from 1990 to ${now}.`); app.undoable(y ? `Saved. Dated ${y}.` : 'Your year is removed.', () => app.store.setPart(f.dataset.id, { yr: y || null })); app.scene.heat(); app.render(); },
-    work(d, app, f) { const p = parseFloat(String(d.get('paid')).replace(/[$,\s]/g, '')); app.store.put('work', { c: f.dataset.id, d: d.get('d'), t: String(d.get('t')).trim(), who: String(d.get('who')).trim(), paid: Number.isFinite(p) ? p : null, renewed: !!d.get('renewed') }); app.st.stack.pop(); app.render(); app.toast('Saved'); } } });
+    work(d, app, f) { const p = readPrice(d.get('paid')); if (p == null && String(d.get('paid')).trim()) { app.toast('Enter what was paid as a number.'); return f.elements.paid.focus(); } app.store.put('work', { c: f.dataset.id, d: d.get('d'), t: String(d.get('t')).trim(), who: String(d.get('who')).trim(), paid: p, renewed: !!d.get('renewed') }); app.st.stack.pop(); app.render(); app.toast('Saved'); } } });

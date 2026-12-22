@@ -61,3 +61,4 @@
   .fcd button:hover b,.frail button:hover small,.flooks button:hover b{color:var(--tile)}.fbtns button:hover{background:var(--fill)}
 }
 @media (max-width:374px){.fbtns button{font-size:12px}.fmove{gap:10px}.fmodes{grid-template-columns:1fr}}
+.froom+.help,#sheet .btn.wide+.help{margin-top:8px}

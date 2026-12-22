@@ -93,7 +93,7 @@ export const INSIDE = new Set(['ah', 'wh', 'panel', 'manifold', 'firebox', 'open
 
 export function nextDue(t, done) {
   const last = done && done.length ? done[done.length - 1] : null;
-  if (last) { const d = new Date(last + 'T12:00'); if (t.every < 1) d.setDate(d.getDate() + Math.round(t.every * 30)); else d.setMonth(d.getMonth() + t.every); return d; }
+  if (last) { const d = new Date(last + 'T12:00'); if (t.every < 1) d.setDate(d.getDate() + Math.round(t.every * 28)); else { const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + t.every); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); } return d; }   // done January 31, monthly: due February 28, not March 3
   if (t.season) { const n = new Date(), d = new Date(n.getFullYear(), t.season - 1, 1, 12); if (d.getMonth() < n.getMonth()) d.setFullYear(d.getFullYear() + 1); return d; }
   return null;
 }

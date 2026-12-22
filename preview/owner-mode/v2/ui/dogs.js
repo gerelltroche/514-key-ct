@@ -3,11 +3,11 @@ import { esc, icon, sw, phone } from './util.js';
 import { store } from './store.js';
 import { COATS, DEFCOAT, NAME } from '../engine/dogs-coats.js';
 import { roomName } from './facts.js';
-import { ic, redraw } from './furnish-core.js';
+import { F, ic, redraw } from './furnish-core.js';
 import { low } from './furnish-logic.js';
 const IDS = ['mud', 'risa'], KIND = { mud: 'Shih tzu', risa: 'Poodle' }, doing = {};
 const MODES = [['walk', 'Walk around', 'Up and about in the rooms they can reach'], ['couch', 'On the furniture', 'Lies on a sofa, chair or bed'], ['spot', 'Favorite spot', 'Looks out from the place you choose'], ['mix', 'A bit of everything', 'Naps, wanders and window time through the day']];
-const cfg = id => ({ on: false, mode: 'walk', coat: DEFCOAT[id], spot: null, ...(store.dogs[id] || {}) });
+const cfg = id => { const c = { on: false, mode: 'walk', coat: DEFCOAT[id], spot: null, ...(store.dogs[id] || {}) }; if (!COATS[id][c.coat]) c.coat = DEFCOAT[id]; return c; };
 const soft = app => app.E && app.E.dogs && app.E.dogs.spots;
 const spots = app => { try { return soft(app) ? app.E.dogs.spots() : []; } catch (e) { return []; } };
 const at = (s, p) => s && Math.hypot(s.X - p.X, s.Y - p.Y) < .6;
@@ -32,4 +32,5 @@ export default {
   },
   changes: { 'dogs.spot'(v, app, el) { const id = el.dataset.id, p = spots(app).find(x => x.id === v); if (v === 'mine') return; save(app, id, p ? { mode: 'spot', spot: { X: p.X, Y: p.Y, ...(p.rot != null ? { rot: p.rot } : {}) } } : { spot: null }); app.render(); } }
 };
+store.onSwap(was => { const D = F.app && F.app.E && F.app.E.dogs; if (D && JSON.stringify(was.dogs || {}) !== JSON.stringify(store.d.dogs)) Promise.resolve(D.set(Object.fromEntries(IDS.map(i => [i, cfg(i)])))).catch(e => console.warn('dogs', e)); });
 export function listen(app, E) { E.on('dog', p => { if (!p || !p.id) return; doing[p.id] = p.doing; const e = document.querySelector('#doing-' + p.id); if (e) e.textContent = say(p.id); }); const on = IDS.filter(i => cfg(i).on); if (on.length && E.dogs) Promise.resolve(E.dogs.set(Object.fromEntries(on.map(i => [i, cfg(i)])))).catch(e => console.warn('dogs', e)); }

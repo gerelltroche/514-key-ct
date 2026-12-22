@@ -114,7 +114,7 @@ const OPEN = /^(door|xdoor|sdoor|cdoor|slider|entry|open)$/;
 /** Every door and opening from each side, with the spots 1.6 ft in where a person could stand; a wide one has several and needs only one free. */
 export function doorSpots(roomAt) {
   return doorSpots.c ||= H.cuts.filter(c => OPEN.test(c.k) && c.b - c.a > 1.8).flatMap(c => { const at = (m, s) => c.d === 'X' ? [m, c.c + s] : [c.c + s, m], L = c.b - c.a, k = Math.max(1, Math.round(L / 2.4)), M = Array.from({ length: k }, (_, i) => c.a + L * (i + .5) / k), mid = (c.a + c.b) / 2;
-    return [-1.6, 1.6].map(s => { const room = roomAt(...at(mid, s)), to = roomAt(...at(mid, -s)), a = room && roomOf(room), b = to && roomOf(to); return { pts: M.map(m => at(m, s)), room, Y: at(mid, s)[1], k: c.k, n: c.n || 'opening to the ' + low((b || { n: 'next room' }).n), skip: c.k === 'open' && (!a || !b || a === b) }; }).filter(p => !p.skip && (p.room || p.Y > 45)); });
+    return [-1.6, 1.6].map(s => { const room = roomAt(...at(mid, s)), to = roomAt(...at(mid, -s)), a = room && roomOf(room), b = to && roomOf(to); return { pts: M.map(m => at(m, s)), room, Y: at(mid, s)[1], k: c.k, n: c.n || (b || { n: 'next room' }).n, skip: c.k === 'open' && (!a || !b || a === b) }; }).filter(p => !p.skip && (p.room || p.Y > 45)); });
 }
 const kin = (a, b) => a === b || !!a && !!b && !!roomOf(a) && roomOf(a) === roomOf(b);
 /** Doors whose way in from the rest of the room is narrower than 30 in because of what is in `now` but not in `was` (two walking grids from nav.js). */

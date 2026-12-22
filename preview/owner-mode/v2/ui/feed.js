@@ -3,6 +3,7 @@
 // rank: smaller is nearer the top. 0 safety and water, 10 visits, 20 quotes, 30 dated things, 40 upkeep, 50 everything else.
 import { nextDue } from './facts.js';
 import { sevName, stOf, isoOf, daysTo } from './model.js';
+import { tradeName } from './trades.js';
 import { relDay, longDay, plural, niceDate, MONTHS } from './util.js';
 
 export function feed({ model, store, tasks, today = model.today }) {
@@ -28,6 +29,23 @@ export function feed({ model, store, tasks, today = model.today }) {
   if (!out.some(o => o.group === 'now')) { const i = model.open().find(x => x.st === 'todo'); if (i) add({ id: i.id, rank: 50, group: 'now', mk: i.sev, t: i.t, s: sevName(i.sev) + '. ' + stOf(i.st).n, do: 'issue:' + i.id }); }
   return out.sort((a, b) => a.rank - b.rank);
 }
+// The first few things to do, when the pile is too big to read. Things that one visit can cover become one line, and anything already asked about or booked is
+// left to its own reminder. Returns { pick: rows, rest: rows } from the feed's "now" rows plus the issues behind the red banners.
+export function startWith({ model, rows, stops = [], n = 3 }) {
+  const all = [...stops.map((i, k) => ({ id: i.id, rank: -1 + k / 1000, group: 'now', mk: i.sev, t: i.t, s: (i.safety ? 'Safety. ' : '') + stOf(i.st).n, safety: i.safety, do: 'issue:' + i.id })), ...rows], pick = [], used = new Set();
+  const jobs = new Map(); for (const j of model.jobs()) if (j.open) for (const i of j.items) jobs.set(i.id, j);
+  for (const r of all) { if (pick.length >= n) break; if (used.has(r.id)) continue; const i = r.do === 'issue:' + r.id ? model.issue(r.id) : null, j = i && jobs.get(i.id);
+    if (!i) { pick.push(r); used.add(r.id); continue; } if ((j || i).st !== 'todo') continue; if (!j) { pick.push(r); used.add(r.id); continue; }
+    const L = j.items.filter(x => x.open), top = L.filter(x => x.sev === 1).length; L.forEach(x => used.add(x.id));
+    pick.push({ id: 'j' + j.id, rank: r.rank, group: 'now', mk: j.sev, t: j.n, s: [j.trade && j.trade !== 'self' && 'Call: ' + tradeName(j.trade).toLowerCase().replace(/^a\/c/, 'A/C'), top > 1 ? `one visit, ${top} do first` : `one visit, ${plural(L.length, 'thing')}`].filter(Boolean).join('. ').replace(/\. one/, '. One'), do: 'job:' + j.id }); }
+  return { pick, rest: rows.filter(r => !used.has(r.id)) };
+}
+// The order to work in after the inspection file is opened: what to stop using, who to call, what you can do yourself, and how much can wait.
+export function firstOrder(model) {
+  const open = model.open().filter(i => i.st === 'todo'), soon = open.filter(i => i.sev <= 2), T = {}; for (const i of soon) if (i.trade && i.trade !== 'self') (T[i.trade] ||= []).push(i);
+  const jobs = model.jobs().filter(j => j.open), calls = Object.entries(T).map(([trade, L]) => ({ trade, n: L.length, first: L.filter(i => i.sev === 1).length, job: jobs.filter(j => j.items.some(i => L.includes(i))).sort((a, b) => b.items.filter(i => L.includes(i)).length - a.items.filter(i => L.includes(i)).length)[0] || null, issue: L[0] }));
+  return { stops: model.stops(), calls: calls.sort((a, b) => b.first - a.first || Math.min(...T[a.trade].map(i => i.sev)) - Math.min(...T[b.trade].map(i => i.sev)) || b.n - a.n), self: soon.filter(i => i.trade === 'self' || !i.trade), wait: open.filter(i => i.sev > 2).length };
+}
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 // The year in Central Florida, for the owner. Hurricane season is June 1 to November 30.
@@ -44,7 +62,7 @@ export const STORM = [
 ];
 
 // ---------- calendar file, so the phone's own calendar can remind you. This page cannot send notifications.
-const esc = s => String(s || '').replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\n/g, '\\n');
+const esc = s => String(s || '').replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\r?\n|\r/g, '\\n');
 export function ics(events, now = new Date()) { const st = now.toISOString().replace(/[-:]|\.\d+/g, ''), d8 = s => s.replace(/-/g, '');
   const next = s => { const d = new Date(s + 'T12:00'); d.setDate(d.getDate() + 1); return isoOf(d); };
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Key Ct//House//EN', ...events.flatMap(e => ['BEGIN:VEVENT', `UID:${e.id}@key-ct`, 'DTSTAMP:' + st, 'DTSTART;VALUE=DATE:' + d8(e.d), 'DTEND;VALUE=DATE:' + d8(next(e.d)), 'SUMMARY:' + esc(e.t), ...(e.note ? ['DESCRIPTION:' + esc(e.note)] : []), ...(e.months ? [`RRULE:FREQ=MONTHLY;INTERVAL=${e.months}`] : []), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(e.t), 'TRIGGER:-PT15H', 'END:VALARM', 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n'); }
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Key Ct//House//EN', ...events.flatMap(e => ['BEGIN:VEVENT', `UID:${e.id}@key-ct`, 'DTSTAMP:' + st, 'DTSTART;VALUE=DATE:' + d8(e.d), 'DTEND;VALUE=DATE:' + d8(next(e.d)), 'SUMMARY:' + esc(e.t), ...(e.note ? ['DESCRIPTION:' + esc(e.note)] : []), ...(e.weeks ? [`RRULE:FREQ=WEEKLY;INTERVAL=${e.weeks}`] : e.months ? [`RRULE:FREQ=MONTHLY;INTERVAL=${e.months}`] : []), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(e.t), 'TRIGGER:-PT15H', 'END:VALARM', 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n'); }

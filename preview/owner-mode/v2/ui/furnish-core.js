@@ -64,6 +64,9 @@ export async function newLayout(app, n, list, extra = {}) { if (saveT) saveNow(a
 /** One change to the whole list that Undo takes back in a single step. */
 export async function replaceAll(app, list) { F.quiet++; try { await (app.E.items.replace ? app.E.items.replace(list) : app.E.items.set(list)); } finally { F.quiet--; } saveNow(app, false); }
 
+/** The saved document was swapped (backup, Undo, another tab): show its layout, so what is in the house is never written over what was just opened. */
+store.onSwap(async was => { const app = F.app, cur = d => { const l = (d.layouts || []).find(x => x.id === d.layout); return l ? l.items || [] : []; }; if (!app || !app.E || !app.E.items) return; clearTimeout(saveT); saveT = null; if (F.preview || JSON.stringify(cur(was)) === JSON.stringify(cur(store.d)) && F.ready) return; await load(app); await show(app, cur(store.d)); redraw(app); });
+
 let drawT = null; const LIVE = /^(arrange|layouts)$/;
 /** Redraw the panel soon, unless someone is typing in a form. */
 export function redraw(app, force) { clearTimeout(drawT); drawT = setTimeout(() => { if (app.st.place !== 'furnish' || document.querySelector('#sheet form[data-form]:not([data-loose])')) return; const t = app.top && app.top(); if (force || t || !F.live || LIVE.test(F.live())) app.render(); }, 120); }
@@ -77,7 +80,7 @@ export const favs = () => store.local.fFav || [];
 /** what = {item, slots?, size?, real?} or {box}. Goes into placing mode in the room being furnished. */
 export async function add(app, what, where) {
   if (!app.E || !app.E.items) return app.toast('The 3D view is not running, so nothing can be placed. You can still browse.'); const r = where || room(app); if (what.item) recent(what.item); app.clearStack(); F.arrange(app, true); look(app, r); app.render();
-  if (phone()) app.sheet.set('peek'); let id = null; try { id = await app.E.items.place(what, { room: r }); } catch (e) { console.warn(e); } if (!id) return app.toast('That piece could not be loaded. Try another.'); app.E.items.select(id);
+  if (phone()) app.sheet.set('peek'); let id = null; const slow = setTimeout(() => app.toast('Bringing it in', 15000), 700); try { id = await app.E.items.place(what, { room: r }); } catch (e) { console.warn(e); } clearTimeout(slow); const t = document.querySelector('#toast'); if (/^Bringing/.test(t.textContent)) t.classList.remove('on'); if (!id) return app.toast('That piece could not be loaded. Try another.'); app.E.items.select(id);
   app.tip('placed', matchMedia('(hover: hover) and (pointer: fine)').matches ? 'Move the mouse to where it goes and click.' : 'Drag it where you want it. The ring turns it.'); return id;
 }
 /** What a piece measures as it stands. */

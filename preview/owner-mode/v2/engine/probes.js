@@ -34,7 +34,7 @@ export class Probes {
     const add = (id, ids, at, pad = .15) => { const rs = ids.map(R).filter(Boolean); if (!rs.length) return; const x0 = Math.min(...rs.map(r => r[2])) - pad, x1 = Math.max(...rs.map(r => r[3])) + pad, y0 = Math.min(...rs.map(r => r[4])) - pad, y1 = Math.max(...rs.map(r => r[5])) + pad, h = Math.max(...rs.map(r => r[7]));
       const c = at || [(x0 + x1) / 2, (y0 + y1) / 2, 4.6]; const p = { id, rooms: ids, min: new V3(x0, -.02, -y1), max: new V3(x1, h, -y0), pos: W(...c), rt: null, epoch: -1, users: [] }; this.list[id] = p; for (const i of ids) this.byRoom[i] = p; };
     this.byRoom = {};
-    add('great', ['kitchen', 'gallery', 'family'], [31.5, 30, 5]); add('foyer', ['foyer', 'foyer2'], [36.5, 9.5, 5]); add('primary', ['primary', 'bay'], [45, 39, 4.8]); add('tub', ['tubbathA', 'tubbathB'], [55.2, 30, 5]); add('showerb', ['showerA', 'showerB'], [54, 48.6, 5]); add('halls', ['hall', 'hall2'], [15.5, 31.2, 5]); add('garage', ['garage', 'garage2'], [10, 6, 5]);
+    add('great', ['kitchen', 'gallery', 'family'], [31.5, 30, 5]); add('foyer', ['foyer', 'foyer2'], [36.5, 9.5, 5]); add('primary', ['primary', 'bay'], [45, 39, 4.8]); add('tub', ['tubbathA', 'tubbathB'], [55.2, 30, 5]); add('showerb', ['showerA', 'showerB'], [56, 47.6, 5]); add('halls', ['hall', 'hall2'], [15.5, 31.2, 5]); add('garage', ['garage', 'garage2'], [10, 6, 5]);
     for (const r of H.rooms) if (!this.byRoom[r[0]]) add(r[0], [r[0]]);
     this.lanai = { id: 'lanai', rooms: [], min: new V3(-3, -.4, -76), max: new V3(48, 9.5, -46.5), pos: W(30, 57, 4.5), rt: null, epoch: -1, users: [], out: true };
   }
@@ -49,7 +49,8 @@ export class Probes {
   step(cam, wide) {
     if (!this.job) { const p = this.next(cam, wide); if (!p) return false; this.job = { p, i: 0, epoch: this.epoch }; }
     const j = this.job, E = this.E; if (j.i < 6) { E.withCaptureState(() => this.pf.capture(E.scene, j.p.pos, j.i)); j.i++; return true; }
-    if (!j.p.rt) { j.p.rt = this.pf.target(); j.fresh = true; } this.pf.filter(j.p.rt, j.i - 6); j.i++;
-    if (j.i > 6 + this.pf.maxLod) { j.p.epoch = j.epoch; if (j.p.users[0] && j.p.users[0].envMap !== j.p.rt.texture) for (const m of j.p.users) m.envMap = j.p.rt.texture; if (j.p.id === 'great') for (const q of Object.values(this.list)) if (!q.rt) for (const m of q.users) m.envMap = j.p.rt.texture; this.job = null; } return true; }
+    // The first picture of a room is filled in out of sight. Shown half done its rough levels are still black, and brass and dark wood flashed black with it.
+    const rt = j.p.rt || (j.p.wip ||= this.pf.target()); this.pf.filter(rt, j.i - 6); j.i++;
+    if (j.i > 6 + this.pf.maxLod) { j.p.rt = rt; j.p.wip = null; j.p.epoch = j.epoch; for (const m of j.p.users) m.envMap = j.p.rt.texture; if (j.p.id === 'great') for (const q of Object.values(this.list)) if (!q.rt) for (const m of q.users) m.envMap = j.p.rt.texture; this.job = null; } return true; }
   captureSky() { this.pf.ggx.uniforms.lim.value = this.pf.cos.uniforms.lim.value = 900; const E = this.E, s = E.sky, u = s.u, d = u.uDisc.value; u.uDisc.value = 0; u.uEnv.value = d * (E.envSun || 0); s.scene.add(s.mesh); for (let i = 0; i < 6; i++) this.pf.capture(s.scene, new V3(), i); for (let l = 0; l <= this.pf.maxLod; l++) this.pf.filter(this.sky, l); E.scene.add(s.mesh); u.uDisc.value = d; u.uEnv.value = 0; this.job = null; this.pf.ggx.uniforms.lim.value = this.pf.cos.uniforms.lim.value = 60; }
 }

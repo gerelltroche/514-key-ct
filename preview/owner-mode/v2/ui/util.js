@@ -5,7 +5,9 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Side panel when wide, or when a phone is on its side. Same rule as in style.css.
 export const phone = () => !matchMedia('(min-width:860px), (min-width:600px) and (max-height:500px)').matches;
-export const money = n => '$' + Number(n).toLocaleString('en-US');
+export const money = n => '$' + Number(n).toLocaleString('en-US', Number.isInteger(+n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// What someone typed as a price: 1,250 or $1.5k. null when it is not one number, so "1200-1500" is asked about instead of saved as 1200.
+export const readPrice = s => { const m = /^\$?(\d+(?:\.\d*)?|\.\d+)(k)?$/i.exec(String(s ?? '').replace(/[,\s]/g, '')); return m ? Math.round(+m[1] * (m[2] ? 1000 : 1) * 100) / 100 : null; };
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -30,7 +32,7 @@ export function clock(h) {
   const H = Math.floor(m / 60), M = m % 60;
   return ((H + 11) % 12 + 1) + ':' + String(M).padStart(2, '0') + (H < 12 ? ' am' : ' pm');
 }
-export const niceDate = iso => { const p = String(iso).split('-').map(Number); return MONTHS[p[1] - 1].slice(0, 3) + (p[2] ? ' ' + p[2] + ',' : '') + ' ' + p[0]; };
+export const niceDate = iso => { const p = String(iso ?? '').split('-').map(Number); if (!MONTHS[p[1] - 1]) return 'an unknown date'; return MONTHS[p[1] - 1].slice(0, 3) + (p[2] ? ' ' + p[2] + ',' : '') + ' ' + p[0]; };
 export const isoToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 
 // ---------- dates a person would say

@@ -42,7 +42,7 @@ export function chrome() {
 }
 function put(el, h) { if (el._h === h) return; el._h = h; const f = document.activeElement, k = el.contains(f) && f.dataset.key, s = el.querySelector('.fswaps'), x = s && s.scrollLeft; el.innerHTML = h; if (x) { const n = el.querySelector('.fswaps'); if (n) n.scrollLeft = x; } if (k) { const n = [...el.querySelectorAll('[data-key]')].find(e => e.dataset.key === k); if (n && !n.disabled) n.focus({ preventScroll: true }); } }
 /** Tell the camera how much of the picture the card covers. */
-let insT = null; function insets() { clearTimeout(insT); insT = setTimeout(() => { if (!E() || !E().setInsets) return; const p = phone(), d = document.querySelector('#dock'), left = !p && !d.classList.contains('shut') ? d.offsetWidth : 0, sh = p && app.sheet.snap === 'half' ? document.querySelector('#sheet').offsetHeight : 0; const cov = bar.hidden ? (p ? 78 + 64 : 0) + sh : innerHeight - bar.getBoundingClientRect().top; app.eng('setInsets', { left, right: 0, top: p ? 118 : 0, bottom: Math.min(innerHeight * .6, cov) }); }, 60); }
+let insT = null; function insets() { clearTimeout(insT); insT = setTimeout(() => { if (!E() || !E().setInsets) return; const p = phone(), d = document.querySelector('#dock'), left = !p && !d.classList.contains('shut') ? d.offsetWidth : 0, sh = p && app.sheet.snap === 'half' ? document.querySelector('#sheet').offsetHeight : 0; const cov = bar.hidden ? (p ? 78 + 64 : 0) + sh : innerHeight - bar.getBoundingClientRect().top; app.eng('setInsets', { left, right: 0, top: p ? 118 : 0, bottom: p ? Math.min(innerHeight * .6, cov) : bar.hidden ? 0 : Math.min(200, cov) }); }, 60); }
 
 // ---------------------------------------------------------------- the card
 const act = (k, i, t, o = '') => `<button data-do="furnish.${k}" data-key="c:${k}" ${o}>${ic(i)}<span>${t}</span></button>`;
@@ -102,6 +102,6 @@ export default {
 export function listen(a, e) {
   app = a; e.on('itemselect', iid => { S.sel = iid; S.live = null; if (!iid) S.pane = ''; if (iid && phone() && F.on) a.sheet.set('peek'); chrome(); }); e.on('items', () => { S.live = null; chrome(); });
   e.on('itemdrag', p => { if (!p || p.iid !== S.sel) return; const v = p.bad ? { k: 'bad', t: 'Something is in the way here.' } : { k: 'ok', t: 'Room for it here.' }; if (!S.live || S.live.t !== v.t) { S.live = v; const el = bar.querySelector('.fv'); if (el) { el.className = 'fv ' + v.k; el.textContent = v.t; bar._h = ''; } } clearTimeout(S.dT); S.dT = setTimeout(() => { S.live = null; chrome(); }, 500); });
-  e.on('select', p => { if (p && p.item && p.group === 'item' && a.st.place === 'furnish' && !F.on && !a.tapping) { arrange(a, true); if (phone()) a.sheet.set('peek'); IT().select(p.item); } }); addEventListener('resize', () => F.on && insets()); redraw(a);
+  e.on('select', p => { if (p && !p.taken && p.item && p.group === 'item' && a.st.place === 'furnish' && !F.on && !a.tapping) { arrange(a, true); if (phone()) a.sheet.set('peek'); IT().select(p.item); } }); addEventListener('resize', () => F.on && insets()); redraw(a);
 }
 

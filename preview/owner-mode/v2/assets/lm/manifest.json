@@ -19,33 +19,27 @@
     "sky": {
      "file": "int_sky.webp",
      "small": "int_sky_s.webp",
-     "range": 0.9341
+     "range": 0.96949
     },
     "day": {
      "file": "int_day.webp",
      "small": "int_day_s.webp",
-     "range": 2.92398
+     "range": 3.2357
     },
     "gold": {
      "file": "int_gold.webp",
      "small": "int_gold_s.webp",
-     "range": 2.89822
+     "range": 2.88802
     },
     "lamp": {
      "file": "int_lamp.webp",
      "small": "int_lamp_s.webp",
-     "range": 16.6169
+     "range": 11.94056
     },
     "open": {
      "file": "int_open.webp",
      "small": "int_open_s.webp",
-     "range": 2.11307
-    },
-    "furnao": {
-     "file": "int_furnao.webp",
-     "small": "int_furnao_s.webp",
-     "range": 1.0,
-     "multiply": true
+     "range": 2.1279
     }
    }
   },
@@ -55,27 +49,27 @@
     "sky": {
      "file": "fix_sky.webp",
      "small": "fix_sky_s.webp",
-     "range": 0.62054
+     "range": 0.57037
     },
     "day": {
      "file": "fix_day.webp",
      "small": "fix_day_s.webp",
-     "range": 0.32447
+     "range": 0.29676
     },
     "gold": {
      "file": "fix_gold.webp",
      "small": "fix_gold_s.webp",
-     "range": 2.3614
+     "range": 2.23903
     },
     "lamp": {
      "file": "fix_lamp.webp",
      "small": "fix_lamp_s.webp",
-     "range": 27.73012
+     "range": 12.44661
     },
     "open": {
      "file": "fix_open.webp",
      "small": "fix_open_s.webp",
-     "range": 2.28835
+     "range": 2.30125
     }
    }
   },
@@ -85,22 +79,22 @@
     "sky": {
      "file": "ext_sky.webp",
      "small": "ext_sky_s.webp",
-     "range": 2.68625
+     "range": 2.68628
     },
     "day": {
      "file": "ext_day.webp",
      "small": "ext_day_s.webp",
-     "range": 4.73913
+     "range": 4.69719
     },
     "gold": {
      "file": "ext_gold.webp",
      "small": "ext_gold_s.webp",
-     "range": 3.58149
+     "range": 3.57289
     },
     "lamp": {
      "file": "ext_lamp.webp",
      "small": "ext_lamp_s.webp",
-     "range": 4.52779
+     "range": 4.45503
     }
    }
   }

@@ -16,11 +16,12 @@ loadCSS('ui/furnish.css');
 registerPlace({
   id: 'furnish', n: 'Furnish', icon: 'sofa', order: 40,
   subs: [{ id: 'shop', n: 'Shop', render: shop }, { id: 'arrange', n: 'Arrange', render: arrangePage }, { id: 'looks', n: 'Looks', render: looksPage }, { id: 'layouts', n: 'Layouts', render: layouts }, { id: 'dogs', n: 'Dogs', render: dogPage }],
-  onEnter(app) { F.app = app; load(app); chrome(); },
+  // Fetch the moving tools now, so the first tap after "Move furniture" already lands on furniture.
+  onEnter(app) { F.app = app; load(app); chrome(); if (app.E && app.E.items && app.E.items.world) import('../engine/arrange.js').catch(() => {}); },
   onLeave(app) { arrange(app, false); if (app.E && !F.preview) saveNow(app, false); },
   onEngine(app, E) {
     F.app = app; start(app); listen(app, E); if (!E.items) return; E.on('items', e => onItems(app, e)); dogs(app, E);
-    const cur = store.layouts.current(), link = /^#fl=/.test(location.hash); if (cur && cur.items.length) load(app); (link ? fromLink(app) : cur && cur.items.length ? show(app, cur.items) : Promise.resolve(F.ready = true)).then(chrome);
+    const cur = store.layouts.current(), link = /^#fl=/.test(location.hash); if (cur && cur.items.length) load(app); (link ? fromLink(app).then(() => F.preview || F.ready || show(app, cur ? cur.items : [])) : cur && cur.items.length ? show(app, cur.items) : Promise.resolve(F.ready = true)).then(chrome);
     addEventListener('hashchange', () => fromLink(app));
   }
 });

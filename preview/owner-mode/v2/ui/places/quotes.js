@@ -1,6 +1,6 @@
 // Quotes: ask, chase, enter, compare, accept, book, finish. A target key is 'i~<issue>' or 'j~<job>' (model.js).
 import { register } from '../registry.js';
-import { esc, icon, money, range, short, plural, niceDate, longDay, relDay, isoToday, addDays } from '../util.js';
+import { esc, icon, readPrice, money, range, short, plural, niceDate, longDay, relDay, isoToday, addDays } from '../util.js';
 import { span, QST, stOf } from '../model.js';
 import { tradeName } from '../trades.js';
 import { H } from '../facts.js';
@@ -79,7 +79,7 @@ const done = (k, app) => { const t = T(app, k); if (!t) return null; const yes =
     ${field('Who did it', `<input name="who" maxlength="80" value="${esc(t.rec.who || (yes && yes.who) || '')}" placeholder="Leave empty if you did it" autocomplete="off">`)}${field('What you paid', `<span class="usd"><input name="paid" inputmode="decimal" value="${esc(yes && yes.amt != null ? yes.amt : '')}"></span>`, yes && yes.amt == null ? 'They quoted ' + esc(W.amount(yes)) + '.' : 'Leave it empty if it cost nothing.')}
     ${cs.length ? `<fieldset><legend>Was something replaced with a new one?</legend>${cs.map(c => tick('new', c, false, H.C[c].n, 'Its age starts over')).join('')}</fieldset>` : ''}<button class="btn main wide">Mark done</button></form>` }; };
 
-const price = s => { const v = parseFloat(String(s || '').replace(/[$,\s]/g, '')); return Number.isFinite(v) && v >= 0 ? v : null; };
+const price = readPrice, unread = s => String(s || '').trim() && readPrice(s) == null;
 const name = s => String(s || '').trim();
 const personFor = (app, who) => app.store.d.people.find(p => p.n.toLowerCase() === who.toLowerCase());
 // Return to the page under the form, or open the target if there is none.
@@ -101,12 +101,12 @@ register({
   changes: { askwhere(v, app) { app.st.ask.where = v; app.st.ask.edited = null; app.render(); }, askphotos(v, app, e) { app.st.ask.photos = e.checked; app.st.ask.edited = null; app.render(); }, askwhen(v, app) { app.render(); }, askdetail(v, app) { app.render(); }, askaddr(v, app) { app.render(); } },
   forms: {
     askwho(d, app, f) { const n = name(d.get('n')); if (!n) return; const t = T(app, f.dataset.id); let p = personFor(app, n); if (!p) p = app.store.put('people', { n, trade: t.trade || null, phone: name(d.get('phone')), email: '', note: '' }); W.asked(t, { who: p.n, person: p.id, msg: message(app, t.key, p.n) }); f.reset(); app.toast(`Noted: asked ${n} today`); app.render(); },
-    quote(d, app, f) { const t = T(app, f.dataset.id), lo = price(d.get('lo')), hi = price(d.get('hi')), who = name(d.get('who')); if (lo == null) { app.toast('Enter the price as a number.'); return f.elements.lo.focus(); } if (hi != null && hi < lo) { app.toast('The second price should be the higher one.'); return f.elements.hi.focus(); }
+    quote(d, app, f) { const t = T(app, f.dataset.id), lo = price(d.get('lo')), hi = price(d.get('hi')), who = name(d.get('who')); if (!who) { app.toast('Write who it is from.'); return f.elements.who.focus(); } if (lo == null) { app.toast('Enter the price as a number.'); return f.elements.lo.focus(); } if (unread(d.get('hi'))) { app.toast('Enter the second price as a number, or leave it empty.'); return f.elements.hi.focus(); } if (hi != null && hi < lo) { app.toast('The second price should be the higher one.'); return f.elements.hi.focus(); }
       const covers = t.items.length > 1 ? d.getAll('covers') : t.items.map(i => i.id); if (!covers.length) return app.toast('Tick at least one thing it covers.'); let p = personFor(app, who); if (!p) p = app.store.put('people', { n: who, trade: t.trade || null, phone: '', email: '', note: '' });
       const isNew = !f.dataset.q, q = W.gotQuote(t, { ...(f.dataset.q ? { id: f.dataset.q } : {}), who: p.n, person: p.id, amt: hi == null || hi === lo ? lo : null, lo: hi != null && hi !== lo ? lo : null, hi: hi != null && hi !== lo ? hi : null, d: d.get('d') || isoToday(), exp: d.get('exp') || null, covers, inc: name(d.get('inc')), note: name(d.get('note')) });
       app.st.stack.pop(); const x = app.top(); if (x && x.v === 'quotes') app.render(); else app.open('quotes', t.key); app.toast(isNew ? 'Quote saved' : 'Saved'); return q; },
     book(d, app, f) { const t = T(app, f.dataset.id), date = d.get('date') || null; W.book(t, date, name(d.get('who'))); leave(app, t); app.toast(date ? `Booked for ${longDay(date)}` : 'Booked'); },
-    done(d, app, f) { const t = T(app, f.dataset.id), paid = price(d.get('paid')); app.undoable('Done. It is in the house history now.', () => W.finish(t, { date: d.get('date'), who: name(d.get('who')), paid, renewed: d.getAll('new') })); leave(app, t); }
+    done(d, app, f) { const t = T(app, f.dataset.id), paid = price(d.get('paid')); if (unread(d.get('paid'))) { app.toast('Enter what you paid as a number.'); return f.elements.paid.focus(); } app.undoable('Done. It is in the house history now.', () => W.finish(t, { date: d.get('date'), who: name(d.get('who')), paid, renewed: d.getAll('new') })); leave(app, t); }
   },
   details: {
     quotes: page, ask: { render: ask, onClose: app => { app.st.ask = null; } }, quote: { render: entry, full: true }, bookform: book, doneform: done,

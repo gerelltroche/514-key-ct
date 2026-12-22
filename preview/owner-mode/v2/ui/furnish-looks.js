@@ -1,7 +1,7 @@
 // Furnish, Looks and Layouts: ready-made rooms, saved layouts, comparing two, sharing one, and the shopping list.
 import { esc, icon, phone, plural, seg, niceDate, isoToday } from './util.js';
 import { list, line } from './bits.js';
-import { store } from './store.js';
+import { store, isoDay } from './store.js';
 import * as L from './furnish-logic.js';
 import { saveFile, shareText } from './places/data.js';
 import { F, st, load, defOf, thumb, ic, dollars, items, look as view, roomAt, use, newLayout, replaceAll, saveNow, redraw, show } from './furnish-core.js';
@@ -35,7 +35,7 @@ async function apply(a, app) {
 }
 
 // ---------------------------------------------------------------- saved layouts
-const day = at => at ? niceDate(String(at).slice(0, 10)) : '';
+const day = at => Date.parse(at) ? niceDate(isoDay(Date.parse(at))) : '';
 export function layouts(app) {
   if (!F.cat) load(app); const A = store.layouts.list(), cur = store.d.layout, now = store.layouts.current();
   return `${now ? `<section class="fnow"><p class="help">In the house now</p><h3>${esc(now.n)}</h3><p class="help">${plural(items(app).length, 'piece')}. Saves by itself.</p><div class="acts"><button class="btn main" data-do="open:flist~${now.id}" data-key="ll">${ic('list')}Shopping list</button><button class="btn" data-do="open:flay~${now.id}" data-key="lo">Name, copy, share</button></div></section>` : `<div class="empty"><p class="do">No furniture in the house</p><p class="help">Pick a layout below, or add a first piece and one is made for you.</p></div>`}
@@ -74,7 +74,7 @@ function printList(l, app) {
 const known = i => F.by.has(i);
 async function linkTo(l) { return location.href.split('#')[0] + '#fl=' + await L.pack(l); }
 /** A layout that came in a link or a file: shown in the house, kept only if asked. */
-async function incoming(app, o) { if (!o.items.length) return app.toast('There is no furniture in it.', 5000); if (app.E) saveNow(app, false); F.preview = { n: o.n, items: o.items, dropped: o.dropped }; app.go('furnish', 'layouts'); app.open('fshared'); if (await show(app, o.items) && app.st.mode === 'outside') app.setMode('doll'); }
+async function incoming(app, o) { if (!o.items.length) return app.toast('There is no furniture in it.', 5000); if (app.E) saveNow(app, false); F.preview = { n: o.n, items: o.items, dropped: o.dropped }; app.go('furnish', 'layouts'); app.open('fshared'); if (app.E && app.st.mode === 'outside') app.setMode('doll'); app.toast('Bringing in the furniture', 20000); if (await show(app, o.items)) app.toast('This is the layout you were sent'); }
 export async function fromLink(app) { const m = /^#fl=(.+)$/.exec(location.hash); if (!m) return; history.replaceState(history.state, '', location.pathname + location.search); try { await load(app); await incoming(app, await L.unpack(m[1], F.cat ? known : null)); } catch (e) { console.warn(e); app.toast('That link is not a complete layout. Ask for it again, or send a file.', 6000); } }
 const shared = (_, app) => { const p = F.preview; if (!p) return null; const T = F.cat ? L.shopping(p.items, defOf, roomAt(app)) : null; return { title: p.n, html: `<p class="do">This layout was sent to you. You are looking at it now; your own is untouched.</p><p class="help">${plural(p.items.length, 'piece')}${T && T.know ? ', ' + about([T.lo, T.hi]) : ''}.${p.dropped ? ` ${p.dropped} could not be read.` : ''}</p>${T ? `<ul class="bul">${T.rooms.map(g => `<li>${esc(L.placeName(g.room))}: ${plural(g.n, 'piece')}</li>`).join('')}</ul>` : ''}`, foot: '<button class="btn main" data-do="furnish.keep">Keep it</button><button class="btn" data-do="back">No thanks</button>' }; };
 

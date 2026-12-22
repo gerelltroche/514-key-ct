@@ -1,9 +1,9 @@
 // The private file: checked, summed up, kept in this browser. Its contents are never written to any file of this app.
-import { store } from './store.js';
+import { store, okDate } from './store.js';
 import { TRADES } from './trades.js';
 import { SEVS } from './model.js';
 const obj = x => !!x && typeof x === 'object' && !Array.isArray(x), str = (x, n = 3000) => typeof x === 'string' ? x.slice(0, n) : '', okId = x => typeof x === 'string' && /^[\w.-]{1,90}$/.test(x) && !/^__/.test(x);
-const date = x => /^\d{4}-\d\d-\d\d$/.test(x) ? x : '', arr = x => Array.isArray(x) ? x : [], n = x => Number.isFinite(x) ? x : null;
+const date = x => okDate(x) ? x : '', arr = x => Array.isArray(x) ? x : [], n = x => Number.isFinite(x) ? x : null;
 export const isPack = o => obj(o) && o.app === '514-key-ct' && o.kind === 'private-pack';
 // Returns { pack, skipped } or throws with a sentence the owner can act on.
 export function readPack(o, H) {
