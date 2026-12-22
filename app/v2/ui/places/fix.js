@@ -82,7 +82,7 @@ const SYS = () => [['', 'Not sure'], ...H.systems.map(s => [s.id, sysName(s.id)]
 function editPage(id, app) { const old = id ? app.model.issue(id) : null, d = app.st.draft ||= old ? { ...old } : { sev: 2 };
   return { title: old ? 'Edit' : 'Add something to fix', html: `<form data-form="issue" data-id="${esc(id || '')}">
     ${field('What is wrong', `<input name="t" required maxlength="120" value="${esc(d.t || '')}" placeholder="In a few words" data-in="draft.t">`)}
-    <div class="f"><span>Where</span><div class="acts">${app.E ? `<button type="button" class="btn" data-do="placedraft">${icon('pin')}${d.at ? 'Placed. Move it' : 'Tap the spot in the house'}</button>` : ''}<select name="room" aria-label="Room">${opts([['', 'Outside or not sure'], ...ROOMS.map(r => [r.id, r.n])], d.room)}</select></div>${d.c ? `<small>On: ${esc(H.C[d.c].n)}</small>` : ''}</div>
+    <div class="f"><span>Where</span><div class="acts">${app.E ? `<button type="button" class="btn" data-do="placedraft">${icon('pin')}${d.at ? 'Placed. Move it' : 'Tap the spot in the house'}</button>` : ''}<select name="room" aria-label="Room">${opts([['', 'Outside or not sure'], ...ROOMS.map(r => [r.id, r.n])], d.room)}</select></div>${H.C[d.c] ? `<small>On: ${esc(H.C[d.c].n)}</small>` : ''}</div>
     <div class="f"><span>How serious</span>${sevPick('draftsev', d.sev)}</div>
     ${field('Who does this kind of work', `<select name="trade">${opts([['', 'Not sure yet'], ...Object.entries(TRADES).map(([k, t]) => [k, t.n])], d.trade)}</select>`)}
     ${field('Anything else', `<textarea name="why" rows="3" placeholder="When it started, what makes it worse">${esc(d.why || '')}</textarea>`)}

@@ -64,6 +64,9 @@ export async function newLayout(app, n, list, extra = {}) { if (saveT) saveNow(a
 /** One change to the whole list that Undo takes back in a single step. */
 export async function replaceAll(app, list) { F.quiet++; try { await (app.E.items.replace ? app.E.items.replace(list) : app.E.items.set(list)); } finally { F.quiet--; } saveNow(app, false); }
 
+/** The saved document was swapped (backup, Undo, another tab): show its layout, so what is in the house is never written over what was just opened. */
+store.onSwap(async was => { const app = F.app, cur = d => { const l = (d.layouts || []).find(x => x.id === d.layout); return l ? l.items || [] : []; }; if (!app || !app.E || !app.E.items) return; clearTimeout(saveT); saveT = null; if (F.preview || JSON.stringify(cur(was)) === JSON.stringify(cur(store.d)) && F.ready) return; await load(app); await show(app, cur(store.d)); redraw(app); });
+
 let drawT = null; const LIVE = /^(arrange|layouts)$/;
 /** Redraw the panel soon, unless someone is typing in a form. */
 export function redraw(app, force) { clearTimeout(drawT); drawT = setTimeout(() => { if (app.st.place !== 'furnish' || document.querySelector('#sheet form[data-form]:not([data-loose])')) return; const t = app.top && app.top(); if (force || t || !F.live || LIVE.test(F.live())) app.render(); }, 120); }

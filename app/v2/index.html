@@ -11,6 +11,29 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f4e6b'/%3E%3Cpath d='M6 26V16a10 10 0 0 1 20 0v10zM16 6v20M6 17h20' fill='none' stroke='%23fff' stroke-width='2.500'/%3E%3C/svg%3E">
 <link rel="preload" href="ui/fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="ui/style.css">
+<script>
+// Offline use (sw.js). In the page itself, so ?nosw=1 works even if a saved file is broken: it removes the worker and its cache.
+(function () {
+  var S = navigator.serviceWorker, q = location.search, here = new URL('./', location.href), local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname), touched = false, t0 = Date.now();
+  if (performance.setResourceTimingBufferSize) performance.setResourceTimingBufferSize(1000);
+  if (!S) return;
+  function mine() { return S.getRegistration(here.href).then(function (r) { return r && r.scope === here.href ? r : null; }); }
+  if (/[?&]nosw=1\b/.test(q)) { window.kcNoWorker = 1; if (S.controller) S.controller.postMessage({ do: 'off' }); setTimeout(function () { if (window.caches) caches.delete('kc-offline ' + here.pathname); }, 1500); mine().then(function (r) { return r && r.unregister(); }).then(function () { return window.caches && caches.delete('kc-offline ' + here.pathname); }).then(function () {
+    var again = false; try { again = S.controller && !sessionStorage.getItem('kc-nosw'); sessionStorage.setItem('kc-nosw', 1); } catch (e) { /* no reload then */ } if (again) location.reload(); }); return; } // once more, so nothing on the page comes from the old worker
+  if (local && !/[?&]sw=1\b/.test(q)) { window.kcNoWorker = 1; return; } // while working on the code, always the newest files
+  ['pointerdown', 'keydown'].forEach(function (n) { addEventListener(n, function () { touched = true; }, true); });
+  // Take over with the waiting version, then load it. The worker refuses while a second tab is open.
+  window.kcGo = function () { return mine().then(function (r) { if (!r || !r.waiting) return false; return new Promise(function (ok) { var c = new MessageChannel(); c.port1.onmessage = function (e) {
+    var go = e.data && e.data.gone; if (!go) S.removeEventListener('controllerchange', again); ok(go); }; function again() { location.reload(); } S.addEventListener('controllerchange', again, { once: true }); r.waiting.postMessage({ do: 'go' }, [c.port2]); }); }); };
+  // Not twice in a row, whatever happens, and never under someone's hands.
+  function soon() { var k = 'kc-new', last = 0; try { last = +sessionStorage.getItem(k) || 0; } catch (e) { return; } if (touched || Date.now() - last < 60000) return false; try { sessionStorage.setItem(k, Date.now()); } catch (e) { return false; } window.kcGo(); return true; }
+  function watch(r) { if (!r || r.kc) return; r.kc = 1;
+    function ready() { if (!S.controller || !r.waiting) return; if (Date.now() - t0 < 15000 && soon()) return; window.kcWaiting = 1; dispatchEvent(new Event('kcwaiting')); }
+    ready(); r.addEventListener('updatefound', function () { var w = r.installing; if (w) w.addEventListener('statechange', function () { if (w.state === 'installed') ready(); }); }); }
+  mine().then(watch);
+  addEventListener('load', function () { setTimeout(function () { S.register('sw.js', { scope: './', updateViaCache: 'none' }).then(watch, function (e) { console.warn('Offline use is off:', e.message); }); }, S.controller ? 0 : 2500); });
+})();
+</script>
 </head>
 <body>
 <a class="skip" href="#sheet">Skip to the panel</a>

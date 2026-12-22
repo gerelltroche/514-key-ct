@@ -38,3 +38,5 @@ const room = [wall(0, 0, 12, 0, 0, 1, 'e'), wall(0, 10, 12, 10, 0, -1, 'w'), wal
 { const a = snapMove(R(5, 9.6, 7, 3), room, [], {}, { grab: .3, solid: true }); near(9.6 + a.dy, 8.48, .001, 'a wall pushes back'); }
 { const door = [wall(10, 0, 10, 4, 1, 0, 'a'), wall(10, 7, 10, 12, 1, 0, 'b')]; assert.ok(inSight(5, 5.5, R(15, 5.5, 2, 2), door) && !inSight(5, 5.5, R(12, 1.5, 2, 2), door) && inSight(5, 2, R(5.5, 2, 2, 2), door), 'seen through the doorway only'); }
 console.log('layout ok');
+// ids from a file go into page markup: anything odd gets a new one, and an odd item name is dropped
+{ const l = repair([{ id: '"><img>', item: 'sofa', X: 1, Y: 1 }, { item: 'sofa', X: 1, Y: 1 }, { id: 'a', item: '../x"', X: 1, Y: 1 }, { id: 'b', box: { n: 'B', w: 1, d: 1, h: 1 }, X: 1, Y: 1 }]); assert.equal(l.length, 3); assert.ok(l.every(q => /^[\w-]+$/.test(q.id))); }

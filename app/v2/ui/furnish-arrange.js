@@ -102,6 +102,6 @@ export default {
 export function listen(a, e) {
   app = a; e.on('itemselect', iid => { S.sel = iid; S.live = null; if (!iid) S.pane = ''; if (iid && phone() && F.on) a.sheet.set('peek'); chrome(); }); e.on('items', () => { S.live = null; chrome(); });
   e.on('itemdrag', p => { if (!p || p.iid !== S.sel) return; const v = p.bad ? { k: 'bad', t: 'Something is in the way here.' } : { k: 'ok', t: 'Room for it here.' }; if (!S.live || S.live.t !== v.t) { S.live = v; const el = bar.querySelector('.fv'); if (el) { el.className = 'fv ' + v.k; el.textContent = v.t; bar._h = ''; } } clearTimeout(S.dT); S.dT = setTimeout(() => { S.live = null; chrome(); }, 500); });
-  e.on('select', p => { if (p && p.item && p.group === 'item' && a.st.place === 'furnish' && !F.on && !a.tapping) { arrange(a, true); if (phone()) a.sheet.set('peek'); IT().select(p.item); } }); addEventListener('resize', () => F.on && insets()); redraw(a);
+  e.on('select', p => { if (p && !p.taken && p.item && p.group === 'item' && a.st.place === 'furnish' && !F.on && !a.tapping) { arrange(a, true); if (phone()) a.sheet.set('peek'); IT().select(p.item); } }); addEventListener('resize', () => F.on && insets()); redraw(a);
 }
 

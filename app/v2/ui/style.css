@@ -12,6 +12,7 @@ b,h1,h2,h3{font-weight:600}
 [hidden]{display:none!important}
 :focus-visible{outline:2.5px solid var(--tile);outline-offset:2px;border-radius:4px}
 #sheet:focus,h2:focus{outline:0}
+#sheet,#toast,#askbar,.paper,#print{overflow-wrap:break-word}.dh h2,.lead,.gn{min-width:0}
 .vh,.skip:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .skip:focus{position:fixed;z-index:30;top:8px;left:8px;background:var(--raise);padding:10px 14px}
 .ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -50,7 +51,7 @@ b,h1,h2,h3{font-weight:600}
 #edge{display:none}
 .pad{padding:12px 16px 24px}.pad.solo{padding-top:2px}
 .subs{position:sticky;top:0;z-index:3;background:var(--paper);display:flex;gap:20px;padding:0 16px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
-.subs button{min-height:44px;white-space:nowrap;color:var(--soft);box-shadow:inset 0 -2px transparent;flex:none}
+.subs button{min-height:44px;min-width:30px;white-space:nowrap;color:var(--soft);box-shadow:inset 0 -2px transparent;flex:none}
 .subs button[aria-selected=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 -2.5px var(--tile)}
 .subs :focus-visible{outline-offset:-3px}
 .dh{position:sticky;top:0;z-index:3;background:var(--paper);display:flex;gap:4px;align-items:flex-start;padding:0 16px 8px 6px;border-bottom:1px solid var(--line)}
@@ -121,9 +122,13 @@ button.linkish:not(p *):not(.gh *):not(.alt *){min-height:44px;margin:4px 0;disp
 .stop{display:flex;gap:11px;align-items:flex-start;width:100%;margin:12px 0 0;padding:11px 13px;background:#a8322a;color:#fff;border-radius:5px;line-height:1.3;font-weight:600}.stops .stop{margin:0;min-height:56px}.stop>span{flex:1}.stop b{display:block;font-size:17px;line-height:1.28}.stop small{color:#fff;font-weight:400;margin-top:2px}.stop .ic{width:24px;height:24px;stroke-width:2}
 .grp{border:0;margin-top:14px}.grp summary{min-height:46px;gap:8px}.grp .gn{flex:1;font-weight:600}.grp .gn b{display:inline;margin-right:8px}.grp .gn small{display:inline}.grp .n{min-width:18px;text-align:right}.grp .btn.wide{margin:2px 0 4px}details.grp>.list{padding:0}.grp:not([open]){border-bottom:1px solid var(--line);margin-top:0}
 
+.stops.many{gap:1px;border-radius:5px;overflow:hidden}.stops.many .stop{min-height:48px;padding:9px 12px;border-radius:0}.stops.many .stop b{font-size:16px}.stops.many small{display:none}.stops.many .ic{width:20px;height:20px}
+.stop.all{margin-top:14px}.stop.all span span{display:block;font-weight:400;font-size:16px;padding-top:4px;margin-top:4px;border-top:1px solid rgba(255,255,255,.28)}
+.order{list-style:none;counter-reset:o;margin:0;padding:0}.order>li{counter-increment:o;position:relative;padding:0 0 18px 40px}.order>li::before{content:counter(o);position:absolute;left:0;top:0;width:27px;height:27px;border-radius:50%;display:grid;place-items:center;background:var(--fill);font-weight:600}.order>li:not(:last-child)::after{content:"";position:absolute;left:13px;top:32px;bottom:4px;width:1px;background:var(--line)}.order h3{margin:0 0 2px;font-size:19px}
+
 /* forms */
 .f{display:block;margin:12px 0 0}.f>span:first-child{display:block;font-size:15px;color:var(--soft);margin-bottom:3px}.f>small{margin-top:4px}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}.row{display:flex;gap:8px;align-items:flex-end;margin:10px 0}.row>.f,.row>input{flex:1;margin:0;min-width:0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}.pair>*,.pair input,.tick>span{min-width:0}.row{display:flex;gap:8px;align-items:flex-end;margin:10px 0}.row>.f,.row>input{flex:1;margin:0;min-width:0}
 .usd{position:relative;display:block}.usd::before{content:"$";position:absolute;z-index:1;left:12px;top:10px;color:var(--soft)}.usd input[name]{padding-left:25px}
 .msg{font-size:17px;line-height:1.45;background:var(--raise);border-radius:10px 10px 10px 2px}
 input[type=date]{min-width:0;-webkit-appearance:none;appearance:none}
@@ -249,14 +254,17 @@ details>.list{padding:0 0 8px 12px}
 .desk{display:none}
 
 /* loading: the plan draws itself as the house arrives */
-#load{position:fixed;inset:0;z-index:20;background:#f8f8f6;color:#22292d;display:grid;place-items:center;transition:opacity .6s;--f:0}
-#load.gone{opacity:0;pointer-events:none}.loadin{width:min(300px,72vw);text-align:left}#load h1{font-size:30px;letter-spacing:-.015em;line-height:1.1;margin:26px 0 2px}#load p{color:#53636d;margin:0;min-height:1.42em}
-.draw{display:block;width:100%}.draw path{fill:none;stroke:#1f4e6b;stroke-width:.8;stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--f));transition:stroke-dashoffset .5s linear}.draw .thin{stroke:#8a99a2;stroke-width:.3}
+#load{position:fixed;inset:0;z-index:4;background:var(--paper);color:var(--ink);display:grid;place-items:center;transition:opacity .6s;--f:0}
+/* the panel works while the house is still coming, so the loader only takes the space the house will fill */
+body.up #load{padding-top:64px;inset:0 0 calc(58px + var(--sb) + 20px + var(--dockh,0px))}body.up #load .loadin{width:min(190px,46vw)}body.up #load h1{display:none}body:has(#load:not(.gone)) #modes{visibility:hidden}
+#load.gone{opacity:0;pointer-events:none}.loadin{width:min(300px,72vw);text-align:left}#load h1{font-size:30px;letter-spacing:-.015em;line-height:1.1;margin:26px 0 2px}#load p{color:var(--soft);margin:0;min-height:1.42em}
+.draw{display:block;width:100%}.draw path{fill:none;stroke:var(--tile);stroke-width:.8;stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--f));transition:stroke-dashoffset .5s linear}.draw .thin{stroke:#8a99a2;stroke-width:.3}
 
 body.tall #toast{top:calc(env(safe-area-inset-top,0px) + 12px)}
 a{color:var(--tile)}a.btn,a.tool{color:inherit;text-decoration:none}a.btn.main{color:var(--ontile)}
 body.tall #modes{opacity:0;pointer-events:none;visibility:hidden}
-@media (max-width:374px){.tags{gap:6px}.vtag{padding-left:22px;gap:5px}.vtag .ic{display:none}.counts small{font-size:13px}#modes button{padding:0 8px;font-size:14px}}
+@media (max-width:374px), (min-width:600px) and (max-width:859px) and (max-height:500px){.tags{gap:6px}.vtag{padding-left:22px;gap:5px}.vtag .ic{display:none}}
+@media (max-width:374px){.tags{gap:6px}.vtag{padding-left:22px;gap:5px}.vtag .ic{display:none}.pair{gap:8px}.counts small{font-size:13px}#modes button{padding:0 8px;font-size:14px}}
 @media (min-width:860px), (min-width:600px) and (max-height:500px){
   :root{--pw:clamp(320px,34vw,420px)}
   #dock{top:0;right:auto;width:var(--pw);border-radius:0;box-shadow:1px 0 0 var(--line),6px 0 26px rgba(30,34,36,.13);padding-top:64px;transition:translate .32s var(--ease)}
@@ -270,6 +278,7 @@ body.tall #modes{opacity:0;pointer-events:none;visibility:hidden}
   #toast{top:18px;left:calc(50% + var(--pw)/2)}.panel-off #toast{left:50%}
   #askbar{top:18px;left:calc(50% + var(--pw)/2);right:auto;translate:-50% 0;min-width:320px}
   #edge{display:grid;place-items:center;position:fixed;z-index:6;left:var(--pw);top:50%;width:24px;height:56px;margin-top:-28px;background:var(--paper);border-radius:0 6px 6px 0;box-shadow:3px 0 10px rgba(30,34,36,.14);transition:left .32s var(--ease)}#edge .ic{width:16px}.panel-off #edge{left:0}.panel-off #edge .ic{rotate:180deg}
+  body.up #load{inset:0 0 0 var(--pw);padding:0}body.up.panel-off #load{left:0}
   .fplan{max-height:none}.desk{display:block}.line:hover b,.switch:hover>span{color:var(--tile)}.btn:hover{filter:brightness(.96)}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation:none!important}}

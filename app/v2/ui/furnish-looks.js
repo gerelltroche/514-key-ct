@@ -1,7 +1,7 @@
 // Furnish, Looks and Layouts: ready-made rooms, saved layouts, comparing two, sharing one, and the shopping list.
 import { esc, icon, phone, plural, seg, niceDate, isoToday } from './util.js';
 import { list, line } from './bits.js';
-import { store } from './store.js';
+import { store, isoDay } from './store.js';
 import * as L from './furnish-logic.js';
 import { saveFile, shareText } from './places/data.js';
 import { F, st, load, defOf, thumb, ic, dollars, items, look as view, roomAt, use, newLayout, replaceAll, saveNow, redraw, show } from './furnish-core.js';
@@ -35,7 +35,7 @@ async function apply(a, app) {
 }
 
 // ---------------------------------------------------------------- saved layouts
-const day = at => at ? niceDate(String(at).slice(0, 10)) : '';
+const day = at => Date.parse(at) ? niceDate(isoDay(Date.parse(at))) : '';
 export function layouts(app) {
   if (!F.cat) load(app); const A = store.layouts.list(), cur = store.d.layout, now = store.layouts.current();
   return `${now ? `<section class="fnow"><p class="help">In the house now</p><h3>${esc(now.n)}</h3><p class="help">${plural(items(app).length, 'piece')}. Saves by itself.</p><div class="acts"><button class="btn main" data-do="open:flist~${now.id}" data-key="ll">${ic('list')}Shopping list</button><button class="btn" data-do="open:flay~${now.id}" data-key="lo">Name, copy, share</button></div></section>` : `<div class="empty"><p class="do">No furniture in the house</p><p class="help">Pick a layout below, or add a first piece and one is made for you.</p></div>`}

@@ -13,7 +13,9 @@ export const blank = () => ({ v: 2, issues: {}, mine: [], people: [], jobs: [], 
 const obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const str = (x, n = 6000) => typeof x === 'string' ? x.slice(0, n) : typeof x === 'number' && isFinite(x) ? String(x) : '';
 const num = x => Number.isFinite(x) && Math.abs(x) < 1e15 ? x : null;
-const date = x => /^\d{4}-\d\d-\d\d$/.test(x) ? x : '';
+// A real day in a year people live in. 2026-13-40 has the right shape and would still break every page that prints it.
+export const okDate = x => { if (typeof x !== 'string' || !/^(19|20|21)\d\d-\d\d-\d\d$/.test(x)) return false; const [y, m, d] = x.split('-').map(Number); return m >= 1 && m <= 12 && d >= 1 && d <= new Date(y, m, 0).getDate(); };
+const date = x => okDate(x) ? x : '';
 const okId = x => typeof x === 'string' && /^[\w.~@-]{1,90}$/.test(x) && !/^__/.test(x);
 const id = x => okId(x) ? x : null;
 const ids = x => Array.isArray(x) ? [...new Set(x.filter(okId))].slice(0, 400) : [];
@@ -25,16 +27,19 @@ const log = x => Array.isArray(x) ? x.filter(obj).map(e => ({ d: date(e.d) || '2
 const cost = x => obj(x) && (num(x.lo) != null || num(x.hi) != null) ? { lo: num(x.lo) ?? num(x.hi), hi: num(x.hi) ?? num(x.lo), src: str(x.src, 300), note: str(x.note, 600) } : null;
 const sev = x => [1, 2, 3, 4].includes(x) ? x : null;
 const quote = { who: str, person: id, amt: num, lo: num, hi: num, d: date, asked: date, chase: date, exp: date, st: oneOf(['asked', 'in', 'yes', 'no']), covers: ids, inc: str, note: str, photos: ids, msg: str };
-const quotes = x => Array.isArray(x) ? x.map(q => rec(q, quote)).filter(Boolean).slice(0, 100) : [];
+const quotes = x => Array.isArray(x) ? x.map(q => whole(rec(q, quote), { st: 'asked' })).filter(Boolean).slice(0, 100) : [];
 const STATE = { st: str, sev, note: str, due: date, date, paid: num, done: date, who: str, job: x => x === '' ? '' : id(x), log, quotes, photos: ids, at: xyz, t: s => str(s, 200) };
 const SHAPES = {
   mine: { t: str, sys: id, c: id, room: id, at: xyz, sev, why: str, do: str, trade: id, diy: bool, safety: bool, cost, made: date },
   people: { n: str, trade: id, phone: s => str(s, 60), email: s => str(s, 120), note: str },
   jobs: { n: str, trade: id, issues: ids, st: str, date, quotes, note: str, paid: num, done: date, who: str, log, photos: ids, group: id },
-  layouts: { n: str, style: x => str(x, 40), at: x => str(x, 40), items: deep },
+  layouts: { n: str, style: x => str(x, 40), at: x => Number.isFinite(Date.parse(x)) ? str(x, 40) : null, items: x => Array.isArray(x) ? deep(x).filter(q => q != null) : [], got: x => obj(x) ? deep(x) : null },
   work: { c: id, d: date, t: str, who: str, paid: num, renewed: bool, photos: ids },
-  chores: { t: str, every: x => num(x) > 0 ? x : 12, season: x => x >= 1 && x <= 12 ? x : null, c: id, why: str, where: str }
+  chores: { t: str, every: x => num(x) > 0 && x <= 600 ? x : 12, season: x => x >= 1 && x <= 12 ? x : null, c: id, why: str, where: str }
 };
+// What a record needs before any page can show it. Filled in when a damaged file leaves it out.
+const NEEDS = { mine: { t: 'No title' }, people: { n: 'No name' }, jobs: { n: 'Job', issues: [] }, layouts: { n: 'Layout', items: [] }, work: {}, chores: { t: 'Upkeep', every: 12 } };
+const whole = (r, need) => { if (r) for (const k in need) if (r[k] == null || r[k] === '') r[k] = structuredClone(need[k]); return r; };
 // Keep the fields we know, checked; keep fields a newer version may have added, cleaned but unread.
 function rec(o, shape, keyed) {
   if (!obj(o) || !keyed && !okId(o.id)) return null;
@@ -45,10 +50,10 @@ function rec(o, shape, keyed) {
 export function clean(o) {
   const d = blank(); if (!obj(o)) return d;
   if (obj(o.issues)) for (const k in o.issues) if (okId(k)) { const r = rec(o.issues[k], STATE, true); if (r) d.issues[k] = r; }
-  for (const L of LISTS) if (Array.isArray(o[L])) { const got = new Set(); d[L] = o[L].map(x => rec(x, SHAPES[L])).filter(x => x && !got.has(x.id) && got.add(x.id)); }
+  for (const L of LISTS) if (Array.isArray(o[L])) { const got = new Set(); d[L] = o[L].map(x => whole(rec(x, SHAPES[L]), NEEDS[L])).filter(x => x && !got.has(x.id) && got.add(x.id)); }
   if (obj(o.parts)) for (const k in o.parts) if (okId(k)) { const r = rec(o.parts[k], { yr: num, note: str, photos: ids }, true); if (r) d.parts[k] = r; }
   if (obj(o.tasks)) for (const k in o.tasks) if (okId(k) && Array.isArray(o.tasks[k])) d.tasks[k] = [...new Set(o.tasks[k].filter(date))].sort();
-  for (const g of MAPS) if (obj(o[g])) for (const k in o[g]) if (str(o[g][k]) && !/^__/.test(k)) d[g][k.slice(0, 80)] = str(o[g][k]);
+  for (const g of MAPS) if (obj(o[g])) for (const k in o[g]) if (str(o[g][k]) && !/^__/.test(k) && (g !== 'finishes' || /^[\w-]{1,40}(:[\w-]{1,40})?$/.test(k))) d[g][k.slice(0, 80)] = str(o[g][k]);
   if (obj(o.checks)) for (const k in o.checks) if (/^F\d+$/.test(k) && obj(o.checks[k])) d.checks[k] = { s: oneOf(['open', 'asked', 'done'])(o.checks[k].s) || 'open', note: str(o.checks[k].note) };
   if (Array.isArray(o.boxes)) d.boxes = o.boxes.filter(b => obj(b) && [b.w, b.d, b.h, b.X, b.Y].every(n => Number.isFinite(n) && Math.abs(n) < 200)).slice(0, 60)
     .map((b, i) => ({ id: id(b.id) || 'b' + i, name: str(b.name, 60) || 'Item', w: b.w, d: b.d, h: b.h, X: b.X, Y: b.Y, rot: num(b.rot) || 0, on: b.on !== false }));
@@ -86,12 +91,14 @@ export function merge(mine, theirs, myDev = 'me') {
       if (k === 'log') { const got = new Set(), L = [...(x || []), ...(y || [])].filter(e => { const s = e.d + '|' + e.t; return !got.has(s) && got.add(s); }).sort((p, q) => p.d.localeCompare(q.d) || (p.at || 0) - (q.at || 0)); if (L.length > (x || []).length) ch = true; r.log = L; continue; }
       if (k === 'photos') { const L = [...new Set([...(x || []), ...(y || [])])].filter(p => !out.gone['photo:' + p]); if (!same(L, x || [])) ch = true; r.photos = L; continue; }
       if (k === 'quotes') { const L = joinList(x || [], y || [], 'quote', q => (q.who || 'Quote') + ', ' + name); if (!same(L, x || [])) ch = true; r.quotes = L; continue; }
+      if (kind === 'layouts' && k === 'at') { if (Date.parse(y) > (Date.parse(x) || 0)) { r.at = y; r.ts.at = ty; } continue; }   // only says when it was last touched; never a clash
       if (same(x, y)) { r.ts[k] = Math.max(tx, ty) || undefined; if (!r.ts[k]) delete r.ts[k]; continue; }
       const theirsWins = ty > tx || ty === tx && empty(x) && !empty(y); if (theirsWins) { if (y === undefined) delete r[k]; else r[k] = y; r.ts[k] = ty || Date.now(); if (b.by && b.by[k]) r.by[k] = b.by[k]; else delete r.by[k]; ch = true; }
       const lose = theirsWins ? x : y, lt = theirsWins ? tx : ty, lb = ((theirsWins ? a : b).by || {})[k], clash = !empty(lose) && !(theirsWins ? stale(B, A, lt, lb) : stale(A, B, lt, lb));
       if (clash) {
         if (k === 'note') { const t = 'Earlier note, kept when two copies were joined: ' + lose; if (!String(r.note || '').includes(lose)) { (r.log ||= []); if (!r.log.some(e => e.t === t)) { r.log = [...r.log, { d: isoDay(lt), t, at: lt }]; ch = true; } } }
         else if (k === 'items' && kind === 'layouts') { const c = { ...(theirsWins ? a : b), id: (a.id + '-' + lt.toString(36)).slice(0, 80), n: (a.n || 'Layout') + ' (other copy)', items: lose, ts: { items: lt, n: lt } }; if (!out.layouts.some(q => q.id === c.id) && !extra.some(q => q.id === c.id)) extra.push(c); }
+        else if (k === 'got' && kind === 'layouts') { r.got = { ...lose, ...r.got }; ch = true; }   // both of you ticked things off in the shop
         else rep.both.push({ kind, name, field: k, kept: theirsWins ? y : x, other: lose });
       }
     }
@@ -128,15 +135,20 @@ const ls = { get(k) { try { return globalThis.localStorage ? localStorage.getIte
 const parse = s => { try { return JSON.parse(s); } catch (e) { return null; } };
 export const store = {
   d: blank(), pack: null, local: {}, ok: true, rev: 0, now: () => Date.now(),
+  // Called when the whole document was swapped from outside: a backup, Undo, another tab. f(before) can compare with store.d.
+  swaps: [], onSwap(f) { this.swaps.push(f); }, swapped(before) { this.bump(); for (const f of this.swaps) try { f(before); } catch (e) { console.error(e); } },
   subs: [], on(f) { this.subs.push(f); }, bump() { this.rev++; for (const f of this.subs) f(); },
   load() {
-    const own = parse(ls.get(KEY)); let o = own; if (!o) { o = parse(ls.get(OLD)); if (!o) { const e = parse(ls.get(OLDER)); if (obj(e)) o = fromOlder(e); } }
+    const text = ls.get(KEY), own = parse(text); let o = own; this.text = text; if (text && !own) ls.set(KEY + '.damaged', text); // never write over something that could still be rescued
+    if (!o) { o = parse(ls.get(OLD)); if (!o) { const e = parse(ls.get(OLDER)); if (obj(e)) o = fromOlder(e); } }
     this.d = o ? migrate(o) : blank(); this.pack = parse(ls.get(PACK)); this.local = parse(ls.get(LOCAL)) || {}; if (!this.local.dev) { this.local.dev = newId('p'); this.local.first = Date.now(); this.ok = ls.set(LOCAL, JSON.stringify(this.local)); } this.rev++;
   },
-  save() { this.ok = ls.set(KEY, JSON.stringify(this.d)); this.local.edits = (this.local.edits || 0) + 1; ls.set(LOCAL, JSON.stringify(this.local)); this.bump(); return this.ok; },
+  save() { const text = JSON.stringify(this.d); this.ok = ls.set(KEY, text); if (this.ok) this.text = text; this.local.edits = (this.local.edits || 0) + 1; ls.set(LOCAL, JSON.stringify(this.local)); this.bump(); return this.ok; },
   setLocal(p) { Object.assign(this.local, p); return ls.set(LOCAL, JSON.stringify(this.local)); },
   setPack(p) { this.pack = p; const ok = ls.set(PACK, p ? JSON.stringify(p) : null); this.bump(); return ok; },
-  replace(d) { this.d = d; return this.save(); },
+  replace(d) { const was = this.d; this.d = d; const ok = this.save(); this.swapped(was); return ok; },
+  // Take what another tab saved. A tab that slept gets no storage event, so this also runs when the page comes back on screen.
+  reread(text = ls.get(KEY)) { if (!text || text === this.text) return false; const o = parse(text); if (!o) return false; const was = this.d; this.text = text; this.d = clean(o); this.swapped(was); return true; },
 
   // Issues: what the owner said about any issue, whoever found it.
   issue(k) { return this.d.issues[k] || {}; },
@@ -167,4 +179,5 @@ function stamp(r, patch, t) { r.ts ||= {}; for (const k in patch) { if (same(r[k
 store.load();
 export const save = () => store.save();
 // Another tab of this browser saved: take its version.
-if (globalThis.addEventListener && globalThis.document) addEventListener('storage', e => { if (e.key === KEY && e.newValue) { store.d = clean(parse(e.newValue)); store.bump(); } if (e.key === PACK) { store.pack = parse(e.newValue); store.bump(); } });
+if (globalThis.addEventListener && globalThis.document) { addEventListener('storage', e => { if (e.key === KEY) store.reread(e.newValue); if (e.key === PACK) { store.pack = parse(e.newValue); store.swapped(store.d); } });
+  addEventListener('pageshow', e => e.persisted && store.reread()); document.addEventListener('visibilitychange', () => document.hidden || store.reread()); }

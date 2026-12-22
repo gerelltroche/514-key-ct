@@ -8,7 +8,7 @@ import { loaderSVG, placeHere } from './plan.js';
 import { makeSheet } from './sheet.js';
 import { makeScene, MODES, LIGHTS } from './scene.js';
 import { toHash, fromHash } from './link.js';
-import { fileURL } from './files.js';
+import { fileURL, sweep } from './files.js';
 import { feed } from './feed.js';
 import './places/home.js';
 import './places/fix.js';
@@ -21,6 +21,7 @@ import './places/systems.js';
 import './places/data.js';
 import './places/print.js';
 import './search.js';
+import * as Offline from './offline.js';
 
 const now = new Date();
 const st = { mode: 'outside', place: 'home', sub: {}, stack: [], room: null, roof: true, cut: null, furn: false, xray: false, sys: [], heat: false, light: { preset: 'day', lamps: .5 }, sun: null, lastSun: { month: now.getMonth() + 1, day: now.getDate(), hour: 17 }, sunInfo: null,
@@ -54,10 +55,13 @@ function render() {
   // What is typed but not saved yet survives a redraw of the same page.
   const typed = key === shown ? $$('form[data-form] [name]', body).map(e => [e.closest('form').dataset.form, e.name, e.value, e.checked, e.type]) : [];
   let h; const t = top();
-  if (t) { const d = detail(t.v).render(t.a, app, t.l) || { title: 'Not here any more', html: '<p class="help">This was removed.</p>' };
+  try { if (t) { const d = detail(t.v).render(t.a, app, t.l) || { title: 'Not here any more', html: '<p class="help">This was removed.</p>' };
     h = `<header class="dh"><button class="tool" data-do="back" data-key="back" aria-label="Back">${icon('back')}</button><h2 tabindex="-1">${esc(d.title)}</h2>${d.tool || ''}</header><div class="pad">${d.html}</div>${d.foot ? `<div class="foot">${d.foot}</div>` : ''}`; }
   else { const p = P(), L = subs(p), cur = subOf(p);
     h = (L.length > 1 ? `<div class="subs" role="tablist" aria-label="${esc(p.n)}">${L.map(s => `<button role="tab" aria-selected="${s === cur}" tabindex="${s === cur ? 0 : -1}" data-do="sub:${s.id}" data-key="sub:${s.id}">${esc(typeof s.n === 'function' ? s.n(app) : s.n)}</button>`).join('')}</div>` : '') + `<div class="pad${L.length > 1 ? '' : ' solo'}">${cur ? cur.render(app) : p.render(app)}</div>`; }
+  // One bad record must not lock someone out of everything else, least of all out of saving a backup.
+  } catch (e) { console.error(e); h = `<div class="pad solo"><h2>This page could not be shown</h2><p>Something saved here could not be read. The rest of the app still works.</p><div class="acts">${t ? '<button class="btn" data-do="back">Back</button>' : ''}<button class="btn" data-do="open:backup">Save a backup</button></div></div>`; }
+  if (!store.ok) h = h.replace(/(<div class="pad[^>]*>)/, '$1<p class="notice" role="alert"><span>This browser is not keeping what you add. <button class="linkish" data-do="open:backup">Save a backup</button> before you leave.</span></p>');
   body.innerHTML = h; $$('details[data-keep]', body).forEach(d => { const o = folds[key + '|' + d.dataset.keep]; if (o !== undefined) d.open = o; });
   for (const [form, name, value, checked, type] of typed) { const L = $$(`form[data-form="${form}"] [name="${CSS.escape(name)}"]`, body); for (const e of L) { if (type === 'checkbox' || type === 'radio') { if (e.value === value) e.checked = checked; } else if (type !== 'file') e.value = value; } }
   const pk = $('#pvkey', body); if (pk) pk.innerHTML = PV_KEY; hydrate(body);
@@ -113,11 +117,13 @@ const guard = () => { try { if (!history.state || !history.state.kc) history.pus
 addEventListener('popstate', () => { if ($('#photo').open) { $('#photo').close(); return guard(); } if (top()) { back(); if (top()) guard(); } else if (st.place !== 'home' && !location.hash) go('home'); });
 
 // ---------- messages
-let toastT; function toast(m, o = {}) { const t = $('#toast'), ms = typeof o === 'number' ? o : o.ms || (o.undo ? 7000 : 3200); t.innerHTML = `<span>${esc(m)}</span>` + (o.undo ? '<button data-do="undo">Undo</button>' : ''); app.undo = o.undo || null; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('on'); app.undo = null; }, ms); }
+let toastT; function toast(m, o = {}) { if (!store.ok && /^(Saved|Quote saved|Added|Kept|Noted|Booked|Marked|Renamed|Job made)/.test(m)) return broken(); const t = $('#toast'), ms = typeof o === 'number' ? o : o.ms || (o.undo ? 7000 : 3200); t.innerHTML = `<span>${esc(m)}</span>` + (o.undo ? `<button data-do="undo">${esc(o.label || 'Undo')}</button>` : ''); app.undo = o.undo || null; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('on'); app.undo = null; }, ms); }
 const tips = {}; function tip(k, m) { if (!tips[k]) { tips[k] = 1; toast(m, 5000); } }
 function saved() { if (!store.save()) broken(); }
 const broken = () => toast('This browser is not saving. Save a backup from the menu before you leave.', 6000);
 store.on(() => { if (!store.ok) broken(); });
+// Everything saved was replaced: a backup was opened, something was undone, or another tab saved. Show the new version, but never pull a form out from under someone.
+store.onSwap(() => { const f = store.d.finishes; if (JSON.stringify(f) !== JSON.stringify(st.finishes) && !location.hash) { st.finishes = { ...f }; if (app.E) scene.setFinishes(); } if (shown && !formOpen()) render(); });
 // Do something that can be taken back for a few seconds. Used instead of "are you sure".
 function undoable(text, fn) { const d = structuredClone(store.d); fn(); toast(text, { undo: () => { store.replace(d); render(); toast('Undone'); } }); }
 
@@ -140,7 +146,7 @@ register({
     light(p) { st.light = { preset: p, lamps: { day: .5, gold: .35, night: 1, overcast: .2 }[p] }; scene.setLight(); render(); },
     cyclelight() { tables.actions.light($('#lightbtn').dataset.next); toast(LIGHTS[st.light.preset], 1400); },
     photo(f) { const p = Object.values({ ...H.photosRoom, a: Object.values(H.photosComp).flat() }).flat().find(x => x.f === f); bigPhoto('../' + f, p ? p.cap + '. ' + p.when.replace(/^Your video/, 'Video') : ''); },
-    async myphoto(k) { const u = await fileURL(k); if (u) bigPhoto(u.url, ''); }, closephoto() { $('#photo').close(); },
+    closephoto() { $('#photo').close(); },
     picked() { const p = app.pick; unpick(); tables.actions.fromScene(p, app); }, fromScene(p) { open('comp', p.comp, p); },
     edge() { const s = dock.classList.toggle('shut'); document.body.classList.toggle('panel-off', s); $('#edge').setAttribute('aria-label', s ? 'Show panel' : 'Hide panel'); sheet.set(sheet.snap); }
   },
@@ -150,19 +156,22 @@ const bigPhoto = (src, cap) => { const d = $('#photo'); $('img', d).src = src; $
 const unpick = () => { $('#pick').hidden = true; };
 
 // ---------- events. data-do="name:arg" on anything you can press, data-in on inputs, data-form on forms.
+register({ actions: Offline.actions }); Offline.start(app);
 const { actions, inputs, changes, forms } = tables;
 document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (!b) return; const i = b.dataset.do.indexOf(':'), n = i < 0 ? b.dataset.do : b.dataset.do.slice(0, i), a = i < 0 ? undefined : b.dataset.do.slice(i + 1); if (b.type === 'button' || b.closest('form')) e.preventDefault(); if (actions[n]) actions[n](a, app, b); else console.warn('No action called ' + n); });
 document.addEventListener('input', e => { const n = e.target.dataset && e.target.dataset.in; if (n && inputs[n]) inputs[n](e.target.value, app, e.target); });
 document.addEventListener('change', e => { const n = e.target.dataset && e.target.dataset.in; if (n && changes[n]) changes[n](e.target.type === 'file' ? [...e.target.files] : e.target.value, app, e.target); });
 body.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.keep && d.isConnected) folds[viewKey() + '|' + d.dataset.keep] = d.open; }, true);
 document.addEventListener('submit', e => { const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault(); if (forms[f.dataset.form]) forms[f.dataset.form](new FormData(f), app, f); });
+// Files people attached. A photo opens over the page, which also works from a Home Screen icon; a PDF opens in its own tab.
+body.addEventListener('click', e => { const a = e.target.closest('a[data-file]'); if (!a) return; if (!/^blob:/.test(a.href)) { e.preventDefault(); toast('That file is not on this device. Open a backup from the phone that has it.', 5000); } else if ($('img', a)) { e.preventDefault(); bigPhoto(a.href, ''); } });
 // Typing on a phone needs the room.
 body.addEventListener('focusin', e => { if (phone() && e.target.matches('input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=file]),textarea') && sheet.snap === 'half') { sheet.set('full'); setTimeout(() => e.target.scrollIntoView({ block: 'center' }), 340); } });
 document.addEventListener('keydown', e => { const b = e.target.closest && e.target.closest('g[data-do]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); b.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
   const tl = e.target.closest && e.target.closest('[role=tablist],[role=radiogroup]'); if (tl && /^Arrow|Home|End/.test(e.key) && e.target.matches('[role=tab],[role=radio]')) { const L = $$('[role=tab],[role=radio]', tl), i = L.indexOf(e.target), n = e.key === 'Home' ? 0 : e.key === 'End' ? L.length - 1 : (i + (/Right|Down/.test(e.key) ? 1 : -1) + L.length) % L.length; e.preventDefault(); const k = L[n].dataset.key, t = L[n].dataset.tab; L[n].click(); const f = t ? $(`#tabs [data-tab=${t}]`) : $$('[data-key]', body).find(x => x.dataset.key === k); if (f) f.focus(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || $('#photo').open) return; const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
   if (e.key === 'Escape') { if (app.tapping) app.tapping(null); else if (top()) back(); else if (phone()) sheet.set('peek'); return; } if (typing) return;
-  if (e.key === '/') { e.preventDefault(); actions.search(undefined, app); } else if (e.key === '\\' && !phone()) actions.edge(undefined, app); else if ('1234'.includes(e.key)) actions.mode(MODES[e.key - 1][0], app); });
+  if (e.key === '/') { e.preventDefault(); actions.search(undefined, app); } else if (e.key === '\\' && !phone()) actions.edge(undefined, app); else if (/^[1-4]$/.test(e.key)) actions.mode(MODES[e.key - 1][0], app); });
 $('#photo').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 addEventListener('hashchange', () => { const h = fromHash(app); if (h) { scene.keep(); pinSig = 'x'; enter(); scene.applyAll(h); render(); } });
 addEventListener('keydown', e => e.key === 'Tab' && document.body.classList.add('kb'), true); addEventListener('pointerdown', () => document.body.classList.remove('kb'), true);
@@ -177,22 +186,23 @@ function here(p) { if (!p) return; const e = p.eye || p.pos || p; const X = e.X 
 $('#searchbtn').innerHTML = icon('search'); $('#menubtn').innerHTML = icon('more'); $('#photo .tool').innerHTML = icon('close'); $('#edge').innerHTML = icon('back'); $('#loadplan').innerHTML = loaderSVG();
 const sheet = app.sheet = makeSheet(dock, (s, h) => { if (s !== 'peek') unpick(); const p = phone(), left = !p && !dock.classList.contains('shut') ? dock.offsetWidth : 0, b = p && s !== 'full' ? h : 0, bars = p && s !== 'full' ? 78 + 64 : 0;
   if (app.E && app.E.setInsets) { $('#stage').style.transform = ''; app.eng('setInsets', { left, right: 0, top: p ? 64 : 0, bottom: b + bars }); } else $('#stage').style.transform = left || b ? `translate(${left / 2}px,${-b / 2}px)` : ''; });
-const linked = fromHash(app); app.link = () => toHash(app); enter(); render(); sheet.set('half');
+const linked = fromHash(app); app.link = () => toHash(app); enter(); render(); sheet.set('half'); document.body.classList.add('up');
 let regT; watchRegistry(() => { clearTimeout(regT); regT = setTimeout(() => { if (!formOpen()) render(); }, 0); });
 const optional = loadOptional().then(() => { if (!places.some(p => p.id === st.place)) st.place = 'home'; });
-const prog = (f, l) => { $('#load').style.setProperty('--f', clamp(f || 0, 0, 1)); if (l) $('#loadmsg').textContent = l; };
+const prog = (f, l) => { if (!$('#load')) return; $('#load').style.setProperty('--f', clamp(f || 0, 0, 1)); if (l) $('#loadmsg').textContent = l; };
 async function boot() {
   let E; try { const stub = new URLSearchParams(location.search).has('stub'), m = await import(stub ? './stub.js' : '../engine/engine.js'); E = app.E = await m.createEngine($('#cv'), { house: H, base: './assets/', onProgress: prog }); }
-  catch (err) { console.error(err); $('#load').remove(); document.body.classList.add('no3d'); toast('The 3D view could not start in this browser. Everything in the panels still works.', 9000); sheet.open(); return; }
+  catch (err) { console.error(err); $('#load').remove(); document.body.classList.add('no3d'); const off = await Offline.unreachable(); toast(off ? 'No internet, and the 3D house is not saved on this device. The list, shutoffs, quotes and upkeep still work.' : 'The 3D view could not start in this browser. Everything in the panels still works.', 9000); sheet.open();
+    if (off) addEventListener('online', () => toast('You are back online.', { ms: 12000, undo: () => { if (!formOpen()) location.reload(); }, label: 'Load the 3D house' }), { once: true }); return; }
   await optional;
-  E.on('select', p => { if (scene.quiet || app.measuring) return; if (app.tapping) { if (p && p.at) app.tapping({ at: p.at, room: p.at[2] > 12 ? null : p.room || app.eng('roomAt', p.at[0], p.at[1]) || null, comp: p.comp && H.C[p.comp] ? p.comp : null }); return; }
+  E.on('select', p => { if (scene.quiet || app.measuring) return; if (app.tapping) { if (p && p.at) p.taken = true; /* answered a question; other listeners leave it alone */ if (p && p.at) app.tapping({ at: p.at, room: p.at[2] > 12 ? null : p.room || app.eng('roomAt', p.at[0], p.at[1]) || null, comp: p.comp && H.C[p.comp] ? p.comp : null }); return; }
     if (!p) return unpick(); if (p.group === 'door' || p.group === 'item' && st.place === 'furnish' || formOpen()) return; const id = p.comp; if (!id || !H.C[id]) { if (p.label) toast(p.label, 1800); return; } st.sel = id;
     if (sheet.snap === 'peek' && phone()) { app.pick = p; $('#pick').innerHTML = `<span><b>${esc(p.label || C(id).n)}</b><small>${esc(life(id).short)}</small></span>${icon('next')}`; $('#pick').hidden = false; } else actions.fromScene(p); });
   E.on('room', p => { const id = typeof p === 'string' ? p : p && (p.id || p.room); if (!id || id === st.room || !raw(id)) return; st.room = id; if (top() && top().v === 'page' && top().a === 'rooms' && st.mode === 'walk') render(); else chrome(); });
   E.on('mode', m => { m = m && m.mode || m; if (scene.quiet || !['orbit', 'walk', 'plan'].includes(m)) return; const mine = st.mode === 'walk' || st.mode === 'plan' ? st.mode : 'orbit'; if (m !== mine) { st.mode = m === 'orbit' ? (st.roof ? 'outside' : 'doll') : m; chrome(); } });
   E.on('camera', p => { lastPose = p && (p.eye || p.pos || p.X != null) ? p : app.eng('pose'); here(lastPose); });
   for (const f of hooks) try { f(app, E); } catch (e) { console.error(e); }
-  pinSig = 'x'; app.eng('setQuality', st.quality); scene.applyAll(linked); if (!linked) { app.eng('goHome'); scene.show(); } const t = top(); if (t && detail(t.v).look && !(linked && linked.pose)) detail(t.v).look(t.a, app); render(); sheet.set(sheet.snap); prog(1);
-  $('#load').classList.add('gone'); setTimeout(() => $('#load') && $('#load').remove(), reduced() ? 0 : 700);
+  pinSig = 'x'; app.eng('setQuality', st.quality); scene.applyAll(linked); const t = top(); if (!linked && st.mode === 'outside' && !(t && detail(t.v).look)) { app.eng('goHome'); scene.show(); } if (t && detail(t.v).look && !(linked && linked.pose)) detail(t.v).look(t.a, app); render(); sheet.set(sheet.snap); prog(1);
+  $('#load').classList.add('gone'); setTimeout(() => $('#load') && $('#load').remove(), reduced() ? 0 : 700); setTimeout(() => sweep(store.d).catch(() => {}), 15000); setTimeout(() => Offline.keepUsed().catch(() => {}), 6000);
 }
 boot();

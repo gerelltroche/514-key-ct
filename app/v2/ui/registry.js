@@ -27,6 +27,8 @@
 //   app.E            the engine, or null.  app.eng('name', ...args) calls it and never throws
 //   app.render()     redraw the panel     app.open(view, arg)  app.back()  app.go(placeId, subId)
 //   app.toast(text)  app.sheet.set('peek'|'half'|'full')  app.phone()  app.setMode('outside'|'doll'|'plan'|'walk')  app.setFurn(bool)
+//   app.undoable(text, fn)   do it, with an Undo button for a few seconds
+//   store.onSwap(f)  the whole saved document was replaced (backup opened, Undo, another tab): show the new one. f(the old one)
 //   app.saved()      call after changing store.d by hand; store helpers already save
 //   app.tapHouse({ prompt }) -> Promise<{at:[X,Y,h], room, comp} | null>   ask for one tap in the house
 //

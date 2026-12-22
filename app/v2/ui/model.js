@@ -104,7 +104,9 @@ export function makeModel(get) {
     return L.sort((a, b) => b.d.localeCompare(a.d)); });
 
   // Shutoffs, corrected by the inspection file where it knows better.
-  const emergency = () => memo('emergency', s => s.H.emergency.map(e => { const x = s.pack && s.pack.emergency && s.pack.emergency[e.id]; return x ? { ...e, ...x, fixed: true } : e; }));
+  // A wrong picture or place is worse than none here: a corrected card shows no older photo, and the power card covers both places a main switch can be.
+  const SAFER = { E3: { where: 'Not confirmed: the panel in the garage, or a gray box outside beside the electric meter', how: 'Switch off the largest breaker, marked main or 200. If the panel in the garage has no such switch at the top, it is in the box outside beside the electric meter.', conf: 'find' } };
+  const emergency = () => memo('emergency', s => s.H.emergency.map(e => { e = { ...e, ...SAFER[e.id] }; const x = s.pack && s.pack.emergency && s.pack.emergency[e.id]; return x ? { ...e, ...x, fixed: true } : e; }));
   const facts = () => memo('facts', s => { const P = (s.pack && s.pack.facts || []).map(f => [f[0], f[1], 'pack']), has = n => P.some(p => p[0].toLowerCase() === n.toLowerCase()); return [...P, ...s.H.facts.filter(f => !(f[1] == null && has(f[0])))]; });
   // "Until this is fixed, do not ...": stays up until the issue is done, whatever else was decided about it.
   const stops = () => issues().filter(i => i.stop && i.st !== 'done');

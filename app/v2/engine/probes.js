@@ -49,7 +49,8 @@ export class Probes {
   step(cam, wide) {
     if (!this.job) { const p = this.next(cam, wide); if (!p) return false; this.job = { p, i: 0, epoch: this.epoch }; }
     const j = this.job, E = this.E; if (j.i < 6) { E.withCaptureState(() => this.pf.capture(E.scene, j.p.pos, j.i)); j.i++; return true; }
-    if (!j.p.rt) { j.p.rt = this.pf.target(); j.fresh = true; } this.pf.filter(j.p.rt, j.i - 6); j.i++;
-    if (j.i > 6 + this.pf.maxLod) { j.p.epoch = j.epoch; if (j.p.users[0] && j.p.users[0].envMap !== j.p.rt.texture) for (const m of j.p.users) m.envMap = j.p.rt.texture; if (j.p.id === 'great') for (const q of Object.values(this.list)) if (!q.rt) for (const m of q.users) m.envMap = j.p.rt.texture; this.job = null; } return true; }
+    // The first picture of a room is filled in out of sight. Shown half done its rough levels are still black, and brass and dark wood flashed black with it.
+    const rt = j.p.rt || (j.p.wip ||= this.pf.target()); this.pf.filter(rt, j.i - 6); j.i++;
+    if (j.i > 6 + this.pf.maxLod) { j.p.rt = rt; j.p.wip = null; j.p.epoch = j.epoch; for (const m of j.p.users) m.envMap = j.p.rt.texture; if (j.p.id === 'great') for (const q of Object.values(this.list)) if (!q.rt) for (const m of q.users) m.envMap = j.p.rt.texture; this.job = null; } return true; }
   captureSky() { this.pf.ggx.uniforms.lim.value = this.pf.cos.uniforms.lim.value = 900; const E = this.E, s = E.sky, u = s.u, d = u.uDisc.value; u.uDisc.value = 0; u.uEnv.value = d * (E.envSun || 0); s.scene.add(s.mesh); for (let i = 0; i < 6; i++) this.pf.capture(s.scene, new V3(), i); for (let l = 0; l <= this.pf.maxLod; l++) this.pf.filter(this.sky, l); E.scene.add(s.mesh); u.uDisc.value = d; u.uEnv.value = 0; this.job = null; this.pf.ggx.uniforms.lim.value = this.pf.cos.uniforms.lim.value = 60; }
 }

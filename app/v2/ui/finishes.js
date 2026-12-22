@@ -7,7 +7,7 @@ export const SLOTS = [['floor', 'Floors'], ['walls', 'Walls'], ['counter', 'Coun
 const NOWCOMP = { counter: 'counter', cab: 'cab', roof: 'shingle', exterior: 'xpaint', walls: 'ipaint' };
 export const finKey = st => st.fin === 'floor' ? 'floor:' + st.finRoom : st.fin === 'walls' ? (st.finRoom === 'all' ? 'walls' : 'walls:' + st.finRoom) : st.fin;
 export const optOf = (key, id) => (H.swaps[key.split(':')[0]] || []).find(o => o.id === id);
-export function finName(key) { const [s, r] = key.split(':'); return SLOTS.find(x => x[0] === s)[1] + (r ? ', ' + roomName(r) : s === 'walls' ? ', every room' : ''); }
+export function finName(key) { const [s, r] = key.split(':'); return (SLOTS.find(x => x[0] === s) || [0, 'Finish'])[1] + (r ? ', ' + roomName(r) : s === 'walls' ? ', every room' : ''); }
 function finishes(app) { const { st } = app, key = finKey(st), cur = st.finishes[key] || 'asis', all = Object.keys(st.finishes);
   const per = st.fin === 'floor' || st.fin === 'walls';
   const nowComp = st.fin === 'floor' ? ({ tile: 'tile', carpet: 'carpet' })[(H.rooms.find(r => r[0] === st.finRoom) || [])[6]] : NOWCOMP[st.fin];
@@ -18,7 +18,7 @@ function finishes(app) { const { st } = app, key = finKey(st), cur = st.finishes
       return `<button role="radio" aria-checked="${x.id === cur}" data-do="finset:${x.id}" data-key="finset:${x.id}"><i class="${x.color ? '' : 'asis'} t-${x.tex || 'flat'}" style="${x.color ? '--c:' + x.color : ''}"></i><span><b>${esc(x.n)}</b><small>${lf ? 'Typically lasts ' + lifeRange(lf) : ''}</small></span></button>`; }).join('') + '</div>'
     + (o && o.warn ? `<p class="warn">${esc(o.warn)}</p>` : '')
     + (all.length ? `<div class="stick"><button class="btn main" id="compare" aria-label="Hold to see the house as it is now">Hold to see it as it is now</button></div>
-      <h3>Changed so far</h3><ul class="list">${all.map(k => `<li class="saved"><button class="line" data-do="fingo:${k.replace(':', '~')}"><span><b>${esc(finName(k))}</b><small>${esc((optOf(k, st.finishes[k]) || {}).n)}</small></span></button><button class="tool" data-do="finundo:${k.replace(':', '~')}" aria-label="Undo ${esc(finName(k))}">${icon('close')}</button></li>`).join('')}</ul>${all.length > 1 ? '<button class="btn" data-do="finreset">Put everything back</button>' : ''}` : '')
+      <h3>Changed so far</h3><ul class="list">${all.map(k => `<li class="saved"><button class="line" data-do="fingo:${esc(k.replace(':', '~'))}"><span><b>${esc(finName(k))}</b><small>${esc((optOf(k, st.finishes[k]) || {}).n)}</small></span></button><button class="tool" data-do="finundo:${esc(k.replace(':', '~'))}" aria-label="Undo ${esc(finName(k))}">${icon('close')}</button></li>`).join('')}</ul>${all.length > 1 ? '<button class="btn" data-do="finreset">Put everything back</button>' : ''}` : '')
     + '<p class="help">Colors on a screen are a guide. Order samples before you decide.</p>';
 }
 

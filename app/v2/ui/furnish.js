@@ -21,7 +21,7 @@ registerPlace({
   onLeave(app) { arrange(app, false); if (app.E && !F.preview) saveNow(app, false); },
   onEngine(app, E) {
     F.app = app; start(app); listen(app, E); if (!E.items) return; E.on('items', e => onItems(app, e)); dogs(app, E);
-    const cur = store.layouts.current(), link = /^#fl=/.test(location.hash); if (cur && cur.items.length) load(app); (link ? fromLink(app) : cur && cur.items.length ? show(app, cur.items) : Promise.resolve(F.ready = true)).then(chrome);
+    const cur = store.layouts.current(), link = /^#fl=/.test(location.hash); if (cur && cur.items.length) load(app); (link ? fromLink(app).then(() => F.preview || F.ready || show(app, cur ? cur.items : [])) : cur && cur.items.length ? show(app, cur.items) : Promise.resolve(F.ready = true)).then(chrome);
     addEventListener('hashchange', () => fromLink(app));
   }
 });

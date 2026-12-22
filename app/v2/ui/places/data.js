@@ -1,13 +1,14 @@
 // Your data: photos, the inspection file, backups, sharing, settings.
 import { register } from '../registry.js';
 import { H } from '../facts.js';
-import { store } from '../store.js';
-import { esc, icon, seg, sw, plural, niceDate, phone } from '../util.js';
+import { store, isoDay } from '../store.js';
+import { esc, icon, seg, sw, plural, niceDate, phone, daysTo } from '../util.js';
 import { SEVS } from '../model.js';
 import * as F from '../files.js';
 import * as K from '../backup.js';
 import { readPack, packSummary, usePack } from '../pack.js';
 import * as W from '../work.js';
+import { offlineBlock, offlineHint } from '../offline.js';
 import { mk, list, line } from '../bits.js';
 
 export function saveFile(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
@@ -32,25 +33,26 @@ function packNew(_, app) { const x = app.st.incoming; if (!x || !x.pack) return 
   return { title: 'Is this the right file?', html: summary(s) + (x.skipped ? `<p class="help">${plural(x.skipped, 'item')} could not be read and will be left out.</p>` : '') + (old ? `<p class="help">This takes the place of the file from ${old.made ? niceDate(old.made) : 'before'}. ${plural(keep, 'item')} match, and what you wrote on them stays.</p>` : '') + WHERE(), foot: '<button class="btn main" data-do="usepack">Add to my house</button><button class="btn" data-do="back">Cancel</button>' }; }
 
 // ---------- backup and restore
-const ago = ms => { const d = Math.floor((Date.now() - ms) / 864e5); return d < 1 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
+const ago = ms => { const d = -daysTo(isoDay(ms)); return d < 1 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
 function backupPage(_, app) { const l = store.local, n = Object.keys(store.d.issues).length + store.d.mine.length;
   return { title: 'Backup and second phone', html: `<p class="do">Everything you add is kept in this browser, on this device. There is no account and no copy anywhere else.</p><p class="help">${store.ok ? '' : 'This browser is not letting the page save. Make a backup before you leave. '}Last backup: ${l.backup ? ago(l.backup) + (l.edits ? `, ${plural(l.edits, 'change')} since` : '') : 'never'}.</p>
     <h3>Save a backup</h3><p>One file with your list, quotes, people, notes and photos.</p>${sw('bkpack', app.st.bkpack !== false, 'Put the inspection file in it', store.pack ? 'So the second phone gets it too' : 'You have not opened one yet')}<button class="btn main wide" data-do="savebackup">${icon('share')}Save a backup</button><p class="help">Anyone with the file can read it. Keep it in your own Files, iCloud or Drive.</p>
     <h3>Two phones</h3><p>Save a backup on one phone and open it on the other. The two are joined: the newest change to each thing wins, and lists such as quotes, photos and dates are added together. Do it the other way too and both match.</p>${chooser('Open a backup')}
-    <h3>Keep it safe here</h3><p id="kept">${l.kept ? 'This browser has agreed not to clear this page on its own.' : 'The browser may clear pages you have not opened in a while.'}</p>${l.kept ? '' : '<button class="btn" data-do="persist">Ask the browser to keep it</button>'}${ios()}` }; }
+    ${offlineBlock()}<h3>Keep it safe here</h3><p id="kept">${l.kept ? 'This browser has agreed not to clear this page on its own.' : 'The browser may clear pages you have not opened in a while.'}</p>${l.kept ? '' : '<button class="btn" data-do="persist">Ask the browser to keep it</button>'}${ios()}` }; }
 const KIND = { issues: ['item on the list', 'items on the list'], mine: ['thing added', 'things added'], people: ['person', 'people'], jobs: ['job'], layouts: ['furniture layout'], work: ['work entry', 'work entries'], chores: ['upkeep job'], parts: ['part'], quote: ['quote'], facts: ['fact'], found: ['shutoff note'], finishes: ['finish', 'finishes'] };
 function restorePage(_, app) { const x = app.st.incoming; if (!x || !x.prev) return null; const { rep, files, saved, pack } = x.prev, by = L => { const g = {}; L.forEach(r => { g[r.kind] = (g[r.kind] || 0) + 1; }); return Object.entries(g).map(([k, n]) => plural(n, ...(KIND[k] || [k]))).join(', '); }, nameOf = r => /^(F\d+|i-)/.test(r.name) && app.model.issue(r.name) ? app.model.issue(r.name).t : r.name, any = rep.added.length + rep.changed.length + rep.removed.length + rep.dates + files + (pack && !store.pack ? 1 : 0);
-  return { title: 'Join this backup', html: `<p class="help">Saved ${saved ? niceDate(String(saved).slice(0, 10)) : 'at an unknown time'}.</p>${any ? '' : '<p class="do">Nothing new in it. This device already has everything.</p>'}<ul class="bul">${rep.added.length ? `<li><b>New:</b> ${esc(by(rep.added))}</li>` : ''}${rep.changed.length ? `<li><b>Updated:</b> ${esc(by(rep.changed))}</li>` : ''}${rep.dates ? `<li><b>Upkeep dates:</b> ${rep.dates}</li>` : ''}${files ? `<li><b>Photos and files:</b> ${files}</li>` : ''}${rep.removed.length ? `<li><b>Deleted on the other device:</b> ${esc(rep.removed.map(nameOf).join(', '))}</li>` : ''}${pack ? `<li><b>Inspection file:</b> ${plural(pack.issues.length, 'item')}${store.pack ? '. The newer of the two is kept.' : ''}</li>` : ''}</ul>
+  return { title: 'Join this backup', html: `<p class="help">Saved ${Date.parse(saved) ? niceDate(isoDay(Date.parse(saved))) : 'at an unknown time'}.</p>${any ? '' : '<p class="do">Nothing new in it. This device already has everything.</p>'}<ul class="bul">${rep.added.length ? `<li><b>New:</b> ${esc(by(rep.added))}</li>` : ''}${rep.changed.length ? `<li><b>Updated:</b> ${esc(by(rep.changed))}</li>` : ''}${rep.dates ? `<li><b>Upkeep dates:</b> ${rep.dates}</li>` : ''}${files ? `<li><b>Photos and files:</b> ${files}</li>` : ''}${rep.removed.length ? `<li><b>Deleted on the other device:</b> ${esc(rep.removed.map(nameOf).join(', '))}</li>` : ''}${pack ? `<li><b>Inspection file:</b> ${plural(pack.issues.length, 'item')}${store.pack ? '. The newer of the two is kept.' : ''}</li>` : ''}</ul>
     ${rep.both.length ? `<h3>Changed on both</h3><p class="help">The newer one is kept. The other is shown here in case you want it.</p><ul class="log">${rep.both.slice(0, 30).map(b => `<li><time>${esc(nameOf(b))}</time><span>Keeps ${esc(short(b.kept))}, not ${esc(short(b.other))}</span></li>`).join('')}</ul>` : ''}
     <details class="fold"><summary><b>Replace everything instead</b></summary><p>Throws away what is on this device and uses only the backup. Use it to go back to an earlier day.</p><button class="btn" data-do="replaceall">Replace everything here</button></details>`, foot: `<button class="btn main" data-do="joinbackup">${any ? 'Join them' : 'Done'}</button><button class="btn" data-do="back">Cancel</button>` }; }
 const short = v => v == null || v === '' ? 'nothing' : typeof v === 'object' ? 'a different version' : String(v).slice(0, 80);
+const lostText = n => n ? `${plural(n, 'photo')} did not fit in this browser. Everything else is here.` : '';
 const newer = (p, app) => { if (!p) return; const r = readPack(p, H).pack; if (!store.pack || (r.made || '') > (store.pack.made || '')) usePack(r); };
 
 const menu = (_, app) => ({ title: 'Share and settings', html: list([
-  line('open:backup', 'Backup and second phone', store.local.backup ? 'Last saved ' + ago(store.local.backup) : 'Not saved yet'), line('open:pack', 'Your inspection file', store.pack ? plural(store.pack.issues.length, 'item') + ' loaded' : 'Not opened yet'), line('open:pick~print', 'A page for a contractor or insurer', 'Only the things you choose'),
+  line('open:backup', 'Backup, second phone, no internet', (store.local.backup ? 'Last saved ' + ago(store.local.backup) : 'Not saved yet') + `. <span id="offhint">${esc(offlineHint())}</span>`), line('open:pack', 'Your inspection file', store.pack ? plural(store.pack.issues.length, 'item') + ' loaded' : 'Not opened yet'), line('open:pick~print', 'A page for a contractor or insurer', 'Only the things you choose'),
   line('share', 'Copy a link to this view', 'The angle, light and finishes. Nothing you wrote.', { end: '' }), line('snap', 'Save a picture', 'The house as you see it now', { end: '' })]) + `
   <h3>Appearance</h3>${seg('theme', app.st.theme, [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], 'Appearance')}<h3>Picture quality</h3>${seg('quality', app.st.quality, [['auto', 'Auto'], ['high', 'High'], ['low', 'Fast']], 'Picture quality')}
-  <h3>Where facts come from</h3><ul class="ev" id="pvkey"></ul><p class="help"><a href="../">Open the first version of this model</a></p>
+  <h3>Where facts come from</h3><ul class="ev" id="pvkey"></ul>
   <div class="desk"><h3>Keys</h3><dl class="specs"><div><dt>1 2 3 4</dt><dd>Outside, dollhouse, floor plan, walk</dd></div><div><dt>/</dt><dd>Search</dd></div><div><dt>Esc</dt><dd>Back</dd></div><div><dt>\\</dt><dd>Hide or show the panel</dd></div></dl></div>` });
 
 register({
@@ -61,10 +63,10 @@ register({
     bkpack(_, app) { app.st.bkpack = app.st.bkpack === false; app.render(); },
     async savebackup(_, app) { app.toast('Making the file', 60000); try { const b = await K.makeBackup({ pack: app.st.bkpack !== false }); if (await sendFile(app, b.blob, b.name)) { K.markBackup(); app.render(); app.toast(b.missing ? `Saved, but ${plural(b.missing, 'photo')} could not be found.` : 'Backup saved'); } else app.toast('Not saved'); } catch (e) { console.error(e); app.toast('The backup could not be made. Close other tabs and try again.', 6000); } },
     async persist(_, app) { const k = await K.persist(); app.render(); app.toast(k ? 'The browser will keep it' : 'The browser said no for now. Save a backup now and then.', 6000); },
-    usepack(_, app) { const ok = usePack(app.st.incoming.pack), n = app.st.incoming.pack.issues.length; app.st.incoming = null; K.persist(); app.go('fix', 'list'); app.st.fix = null; app.render(); app.toast(ok ? `Added ${plural(n, 'thing')} to your list` : 'It is open now, but this browser cannot keep it. You will need to open it again next time.', 6000); },
+    usepack(_, app) { const ok = usePack(app.st.incoming.pack), n = app.st.incoming.pack.issues.length; app.st.incoming = null; K.persist(); app.st.fix = null; app.go('home'); app.open('order'); app.toast(ok ? `Added ${plural(n, 'thing')} to your list` : 'It is open now, but this browser cannot keep it. You will need to open it again next time.', 6000); },
     droppack(_, app) { const p = store.pack; usePack(null); app.render(); app.toast('Removed from this browser', { undo: () => { usePack(p); app.render(); app.toast('It is back'); } }); },
-    async joinbackup(_, app) { const { raw } = app.st.incoming; try { const r = await K.joinBackup(raw); newer(r.pack, app); after(app); app.toast('Joined. Now do the same the other way so both match.', 6000); } catch (e) { console.error(e); app.toast('That did not work. Nothing here was changed.', 6000); } },
-    async replaceall(_, app) { const { raw, prev } = app.st.incoming, old = structuredClone(store.d); await K.replaceWith(raw); newer(prev.pack, app); after(app); app.toast('Replaced', { undo: () => { store.replace(old); after(app); app.toast('Undone'); } }); },
+    async joinbackup(_, app, el) { const { raw } = app.st.incoming || {}; if (!raw) return; el.disabled = true; try { const r = await K.joinBackup(raw); newer(r.pack, app); after(app); app.toast(lostText(r.lost) || 'Joined. Now do the same the other way so both match.', 6000); } catch (e) { console.error(e); app.toast('That did not work. Nothing here was changed.', 6000); } },
+    async replaceall(_, app) { const { raw, prev } = app.st.incoming, old = structuredClone(store.d), r = await K.replaceWith(raw); newer(prev.pack, app); after(app); app.toast('Replaced' + (r.lost ? '. ' + lostText(r.lost) : ''), { undo: () => { store.replace(old); after(app); app.toast('Undone'); } }); },
     dropfile(a, app) { const n = a.lastIndexOf('~'), kind = a.slice(0, n), k = a.slice(n + 1), { r, put } = photosOf(app, kind); app.undoable('Removed', () => { put((r.photos || []).filter(x => x !== k)); store.d.gone['photo:' + k] = Date.now(); store.save(); }); app.render(); }
   },
   changes: {

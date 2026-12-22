@@ -101,7 +101,7 @@ def build(id):
         for _ in range(3): S = np.zeros_like(comb); np.add.at(S, E[:, 0], comb[E[:, 1]]); comb = .5 * comb + .5 * S / np.maximum(deg, 1)
         idx = np.argsort(-B, 1)[:, :4]; bw = np.take_along_axis(B, idx, 1); bw /= bw.sum(1, keepdims=True)
         # bare places: eyes, nose, lips, mouth
-        de = np.minimum(np.linalg.norm(v - es[0], axis=1), np.linalg.norm(v - es[1], axis=1)); fur = fur * smooth(ey['r'] * 1.12, ey['r'] * 2.0, de); nz = np.array(D['nose']['at']); dn = np.linalg.norm((v - nz) / [D['nose']['w'], D['nose']['h'], D['nose']['d']], axis=1); fur = np.minimum(fur, fur * smooth(1.05, 1.9, dn))
+        de = np.minimum(np.linalg.norm(v - es[0], axis=1), np.linalg.norm(v - es[1], axis=1)); fur = fur * smooth(ey['r'] * 1.05, ey['r'] * 1.75, de); nz = np.array(D['nose']['at']); dn = np.linalg.norm((v - nz) / [D['nose']['w'], D['nose']['h'], D['nose']['d']], axis=1); fur = np.minimum(fur, fur * smooth(1.05, 1.9, dn))
         other = fjaw(v) if nm == 'main' else fmain(v); fur = fur * smooth(.000, .012, other)
         co = D['collar']; q = v - np.array(co['at']); cn = np.array(co['n']) / np.linalg.norm(co['n']); ax = np.abs(q @ cn); rad = np.linalg.norm(q - np.outer(q @ cn, cn), axis=1); neckish = (rad < co['r'] * 1.25) & ~ear; fur = np.where(neckish, fur * (.12 + .88 * smooth(co['h'] * .45, co['h'] * 1.15, ax)), fur)
         ao = np.ones(len(v))
