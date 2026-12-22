@@ -1,0 +1,234 @@
+{
+ "app": "514-key-ct",
+ "kind": "private-pack",
+ "v": 1,
+ "made": "2026-01-02",
+ "sources": [
+  {
+   "id": "toy",
+   "n": "Made-up report for testing",
+   "d": "2026-01-01",
+   "by": "Nobody"
+  },
+  {
+   "id": "read",
+   "n": "Read off the pretend label",
+   "d": "",
+   "by": ""
+  }
+ ],
+ "issues": [
+  {
+   "id": "i-toy-1",
+   "ref": "toy 1",
+   "t": "Squeaky gate on the imaginary shed",
+   "sys": "site",
+   "c": null,
+   "room": null,
+   "at": [
+    62,
+    40,
+    2
+   ],
+   "atSure": "likely",
+   "sev": 1,
+   "why": "It squeaks so loud the pretend neighbors complain.",
+   "do": "Oil it.",
+   "trade": "handy",
+   "diy": false,
+   "safety": true,
+   "cost": {
+    "lo": 40,
+    "hi": 90,
+    "src": "Invented for testing",
+    "note": ""
+   },
+   "group": "shed-day",
+   "links": [],
+   "photo": "page 0",
+   "refs": [
+    "toy 1",
+    "read 9"
+   ],
+   "scope": "The gate on my pretend shed squeaks. It needs oil and maybe a new hinge.",
+   "ask": [
+    "Is the oil real?"
+   ],
+   "stop": "Do not dance on the pretend gate until it is oiled.",
+   "extra": {
+    "x": 1
+   }
+  },
+  {
+   "id": "i-toy-2",
+   "ref": "toy 2",
+   "t": "Weathervane on the imaginary shed points at the moon",
+   "sys": "site",
+   "room": null,
+   "at": [
+    64,
+    42,
+    9
+   ],
+   "atSure": "seen",
+   "sev": 2,
+   "why": "Nobody knows which way the wind blows.",
+   "do": "Turn it around.",
+   "trade": "handy",
+   "diy": false,
+   "safety": false,
+   "cost": {
+    "lo": 100,
+    "hi": 200,
+    "src": "Invented for testing",
+    "note": ""
+   },
+   "group": "shed-day",
+   "links": []
+  },
+  {
+   "id": "i-toy-3",
+   "ref": "toy 3",
+   "t": "Birdhouse has no tenants",
+   "sys": "site",
+   "room": null,
+   "at": null,
+   "atSure": "unknown",
+   "sev": 4,
+   "why": "Quiet mornings.",
+   "do": "Put up a sign.",
+   "trade": "self",
+   "diy": true,
+   "safety": false,
+   "cost": null,
+   "group": null,
+   "links": [],
+   "costNote": "Free, if you own a pencil."
+  },
+  {
+   "id": "i-toy-4",
+   "ref": "toy 4",
+   "t": "Treasure map drawn on the laundry wall",
+   "sys": "int",
+   "room": "laundry",
+   "at": null,
+   "atSure": "likely",
+   "sev": 3,
+   "why": "It leads to the pool.",
+   "do": "Paint over it, or dig.",
+   "trade": "paint",
+   "diy": true,
+   "safety": false,
+   "cost": {
+    "lo": 150,
+    "hi": 300,
+    "src": "Invented for testing",
+    "note": ""
+   },
+   "group": null,
+   "links": [
+    "F14"
+   ]
+  },
+  {
+   "id": "i-toy-5",
+   "ref": "toy 5",
+   "t": "Shed door sticks when the wizard sneezes",
+   "sys": "site",
+   "room": null,
+   "at": [
+    60,
+    44,
+    3
+   ],
+   "atSure": "seen",
+   "sev": 2,
+   "why": "It is an imaginary shed.",
+   "do": "Plane the edge.",
+   "trade": "handy",
+   "diy": false,
+   "safety": false,
+   "cost": {
+    "lo": 80,
+    "hi": 160,
+    "src": "Invented for testing",
+    "note": ""
+   },
+   "group": "shed-day",
+   "links": []
+  }
+ ],
+ "comps": {
+  "opener": {
+   "specs": [
+    [
+     "Brand",
+     "Toy Brand",
+     "toy"
+    ]
+   ],
+   "yr": 2011
+  }
+ },
+ "answers": [
+  {
+   "f": "F13",
+   "st": "settled",
+   "t": "Checked in the pretend visit."
+  },
+  {
+   "f": "F8",
+   "st": "same",
+   "t": "Still pretend."
+  }
+ ],
+ "good": [
+  "The imaginary shed has a lovely view."
+ ],
+ "watch": [],
+ "asks": [
+  {
+   "who": "The wizard",
+   "t": "Why the sneezing?"
+  }
+ ],
+ "jobs": [
+  {
+   "id": "shed-day",
+   "n": "Imaginary shed tune up",
+   "trade": "handy",
+   "why": "The wizard is only home on one day."
+  }
+ ],
+ "facts": [
+  [
+   "Paint colors",
+   "Invisible blue",
+   "read"
+  ],
+  [
+   "Shed height",
+   "As tall as you like",
+   "toy"
+  ]
+ ],
+ "emergency": {
+  "E2": {
+   "where": "Behind the pretend waterfall",
+   "how": "Say the magic word.",
+   "at": [
+    60,
+    30,
+    1
+   ],
+   "conf": "seen"
+  },
+  "E99": {
+   "where": "nowhere"
+  }
+ },
+ "somethingNew": [
+  1,
+  2
+ ]
+}

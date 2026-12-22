@@ -1,0 +1,102 @@
+{
+ "encoding": "irradiance = pow(texel.rgb * texel.a, 3.0) * range; linear data, no sRGB, alpha is not premultiplied",
+ "units": "true irradiance E: outgoing radiance = albedo / PI * E (three.js lightMap intensity 1)",
+ "flipY": false,
+ "uv": "TEXCOORD_1",
+ "mips": "LOD 0 to 2 only (4 px chart padding; 8 px probe patches)",
+ "layers": {
+  "sky": "blue sky only",
+  "day": "sun az 150 el 52",
+  "gold": "sun az 247 el 17",
+  "lamp": "all ceiling and table lamps",
+  "open": "roof and ceilings away, uniform white sky (radiance 1), 3 bounces: dollhouse and plan light, or a few percent as fill; int and fix only; ceilings hold soft occlusion",
+  "furnao": "MULTIPLIER (0..1) for the int atlas, apply only while furniture is shown"
+ },
+ "atlases": {
+  "int": {
+   "size": 3072,
+   "layers": {
+    "sky": {
+     "file": "int_sky.webp",
+     "small": "int_sky_s.webp",
+     "range": 0.96949
+    },
+    "day": {
+     "file": "int_day.webp",
+     "small": "int_day_s.webp",
+     "range": 3.2357
+    },
+    "gold": {
+     "file": "int_gold.webp",
+     "small": "int_gold_s.webp",
+     "range": 2.88802
+    },
+    "lamp": {
+     "file": "int_lamp.webp",
+     "small": "int_lamp_s.webp",
+     "range": 11.94056
+    },
+    "open": {
+     "file": "int_open.webp",
+     "small": "int_open_s.webp",
+     "range": 2.1279
+    }
+   }
+  },
+  "fix": {
+   "size": 2048,
+   "layers": {
+    "sky": {
+     "file": "fix_sky.webp",
+     "small": "fix_sky_s.webp",
+     "range": 0.57037
+    },
+    "day": {
+     "file": "fix_day.webp",
+     "small": "fix_day_s.webp",
+     "range": 0.29676
+    },
+    "gold": {
+     "file": "fix_gold.webp",
+     "small": "fix_gold_s.webp",
+     "range": 2.23903
+    },
+    "lamp": {
+     "file": "fix_lamp.webp",
+     "small": "fix_lamp_s.webp",
+     "range": 12.44661
+    },
+    "open": {
+     "file": "fix_open.webp",
+     "small": "fix_open_s.webp",
+     "range": 2.30125
+    }
+   }
+  },
+  "ext": {
+   "size": 2048,
+   "layers": {
+    "sky": {
+     "file": "ext_sky.webp",
+     "small": "ext_sky_s.webp",
+     "range": 2.68628
+    },
+    "day": {
+     "file": "ext_day.webp",
+     "small": "ext_day_s.webp",
+     "range": 4.69719
+    },
+    "gold": {
+     "file": "ext_gold.webp",
+     "small": "ext_gold_s.webp",
+     "range": 3.57289
+    },
+    "lamp": {
+     "file": "ext_lamp.webp",
+     "small": "ext_lamp_s.webp",
+     "range": 4.45503
+    }
+   }
+  }
+ }
+}
