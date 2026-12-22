@@ -1,0 +1,633 @@
+{
+"wall_paint": {
+"color": "#cdd3cf",
+"rough": 0.75,
+"tex": "paint",
+"tile": [
+4,
+4
+]
+},
+"ceiling": {
+"color": "#f1f0ea",
+"rough": 0.9,
+"tex": "ceiling",
+"tile": [
+4,
+4
+]
+},
+"trim_white": {
+"color": "#f6f5f0",
+"rough": 0.38
+},
+"door_white": {
+"color": "#f4f3ee",
+"rough": 0.4
+},
+"floor_tile": {
+"color": "#ffffff",
+"rough": 0.25,
+"tex": "tile16",
+"tile": [
+5.417,
+5.417
+]
+},
+"floor_tile_bath": {
+"color": "#ffffff",
+"rough": 0.3,
+"tex": "tilebath",
+"tile": [
+4,
+4
+]
+},
+"carpet_brown": {
+"color": "#ffffff",
+"rough": 0.98,
+"tex": "carpet",
+"tile": [
+3,
+3
+]
+},
+"garage_slab": {
+"color": "#ffffff",
+"rough": 0.7,
+"tex": "slab",
+"tile": [
+8,
+8
+]
+},
+"stucco_white": {
+"color": "#f3f3ef",
+"rough": 0.88,
+"tex": "stucco",
+"tile": [
+5,
+5
+]
+},
+"stucco_gray": {
+"color": "#aab0b4",
+"rough": 0.85,
+"tex": "stucco",
+"tile": [
+5,
+5
+]
+},
+"fascia_gray": {
+"color": "#8f979c",
+"rough": 0.5
+},
+"soffit": {
+"color": "#e9e9e4",
+"rough": 0.6,
+"tex": "soffit",
+"tile": [
+1,
+1
+]
+},
+"shingle": {
+"color": "#ffffff",
+"rough": 0.92,
+"tex": "shingle",
+"tile": [
+6,
+3.75
+]
+},
+"driveway": {
+"color": "#ffffff",
+"rough": 0.85,
+"tex": "concrete",
+"tile": [
+10,
+10
+]
+},
+"pool_deck": {
+"color": "#ffffff",
+"rough": 0.8,
+"tex": "kooldeck",
+"tile": [
+6,
+6
+]
+},
+"asphalt": {
+"color": "#ffffff",
+"rough": 0.95,
+"tex": "asphalt",
+"tile": [
+8,
+8
+]
+},
+"lawn": {
+"color": "#ffffff",
+"rough": 1,
+"tex": "grass",
+"tile": [
+8,
+8
+]
+},
+"mulch": {
+"color": "#ffffff",
+"rough": 1,
+"tex": "mulch",
+"tile": [
+4,
+4
+]
+},
+"fence_vinyl": {
+"color": "#fafaf7",
+"rough": 0.4
+},
+"cage_white": {
+"color": "#f7f8f8",
+"rough": 0.45,
+"metal": 0
+},
+"screen_mesh": {
+"color": "#3a3f42",
+"rough": 0.8,
+"opacity": 0.28
+},
+"pool_plaster": {
+"color": "#ffffff",
+"rough": 0.6,
+"tex": "plaster",
+"tile": [
+4,
+4
+]
+},
+"pool_tile": {
+"color": "#ffffff",
+"rough": 0.15,
+"tex": "waterline",
+"tile": [
+2,
+0.5
+]
+},
+"water": {
+"color": "#7fd0d8",
+"rough": 0.02,
+"transmission": 1,
+"ior": 1.33
+},
+"coping": {
+"color": "#e4dfd3",
+"rough": 0.7
+},
+"quartz": {
+"color": "#ffffff",
+"rough": 0.12,
+"tex": "quartz",
+"tile": [
+8,
+5
+]
+},
+"cab_greige": {
+"color": "#a9a294",
+"rough": 0.45
+},
+"subway": {
+"color": "#ffffff",
+"rough": 0.12,
+"tex": "subway",
+"tile": [
+2,
+1
+]
+},
+"subway_bath4x4": {
+"color": "#ffffff",
+"rough": 0.12,
+"tex": "tile4",
+"tile": [
+1.333,
+1.333
+]
+},
+"tile_band_beige": {
+"color": "#d9c7a6",
+"rough": 0.2
+},
+"tile_fireplace": {
+"color": "#ffffff",
+"rough": 0.5,
+"tex": "fptile",
+"tile": [
+2.4,
+2.4
+]
+},
+"glass_clear": {
+"color": "#ffffff",
+"rough": 0.0,
+"transmission": 1,
+"ior": 1.45,
+"opacity": 1
+},
+"glass_obscure": {
+"color": "#e8f0f0",
+"rough": 0.35,
+"transmission": 1,
+"ior": 1.45
+},
+"glass_block": {
+"color": "#dcebea",
+"rough": 0.12,
+"transmission": 1,
+"ior": 1.45
+},
+"glass_smoke": {
+"color": "#2a2a2a",
+"rough": 0.05,
+"transmission": 0.6
+},
+"mirror": {
+"color": "#f4f6f6",
+"rough": 0.02,
+"metal": 1
+},
+"frame_alu": {
+"color": "#eceded",
+"rough": 0.4
+},
+"frame_alu_dark": {
+"color": "#5c5f61",
+"rough": 0.4,
+"metal": 0.6
+},
+"steel_brushed": {
+"color": "#c4c6c6",
+"rough": 0.32,
+"metal": 1
+},
+"chrome": {
+"color": "#e6e8ea",
+"rough": 0.08,
+"metal": 1
+},
+"nickel": {
+"color": "#b9b4aa",
+"rough": 0.28,
+"metal": 1
+},
+"bronze_dark": {
+"color": "#3a322c",
+"rough": 0.4,
+"metal": 0.8
+},
+"brass": {
+"color": "#b8924a",
+"rough": 0.25,
+"metal": 1
+},
+"black_metal": {
+"color": "#1c1c1d",
+"rough": 0.45,
+"metal": 0.5
+},
+"galvanized": {
+"color": "#b4b8ba",
+"rough": 0.45,
+"metal": 1
+},
+"sink_dark": {
+"color": "#4b4b4c",
+"rough": 0.35,
+"metal": 0.7
+},
+"appliance_white": {
+"color": "#f4f5f3",
+"rough": 0.22
+},
+"appliance_black": {
+"color": "#0e0f10",
+"rough": 0.1
+},
+"plastic_white": {
+"color": "#efefe9",
+"rough": 0.45
+},
+"plastic_almond": {
+"color": "#e8ddc4",
+"rough": 0.4
+},
+"plastic_gray": {
+"color": "#8c9196",
+"rough": 0.5
+},
+"plastic_black": {
+"color": "#1b1c1e",
+"rough": 0.5
+},
+"plastic_green": {
+"color": "#1f6b45",
+"rough": 0.5
+},
+"rubber": {
+"color": "#161616",
+"rough": 0.9
+},
+"porcelain": {
+"color": "#f6f4ee",
+"rough": 0.1
+},
+"porcelain_almond": {
+"color": "#efe6d2",
+"rough": 0.12
+},
+"equip_charcoal": {
+"color": "#3b3f44",
+"rough": 0.5,
+"metal": 0.3
+},
+"equip_gray": {
+"color": "#8c9196",
+"rough": 0.5,
+"metal": 0.3
+},
+"equip_tan": {
+"color": "#d9cfae",
+"rough": 0.5
+},
+"equip_pinktan": {
+"color": "#c9a99a",
+"rough": 0.5
+},
+"copper": {
+"color": "#b87348",
+"rough": 0.3,
+"metal": 1
+},
+"insulation_black": {
+"color": "#1a1a1a",
+"rough": 0.95
+},
+"drywall_raw_yellow": {
+"color": "#d8c08a",
+"rough": 0.9
+},
+"firebox_dark": {
+"color": "#1d1b1a",
+"rough": 0.95
+},
+"firebrick": {
+"color": "#8a8074",
+"rough": 0.95
+},
+"ember": {
+"color": "#ff7a2a",
+"rough": 1,
+"emissive": "#ff5a10",
+"emissiveStrength": 2
+},
+"fabric_cream": {
+"color": "#e6e1d6",
+"rough": 0.95,
+"tex": "linen",
+"tile": [
+1,
+1
+]
+},
+"fabric_gray": {
+"color": "#b9b8b4",
+"rough": 0.95,
+"tex": "linen",
+"tile": [
+1,
+1
+]
+},
+"fabric_charcoal": {
+"color": "#55504c",
+"rough": 0.95,
+"tex": "linen",
+"tile": [
+1,
+1
+]
+},
+"fabric_taupe": {
+"color": "#a49a8e",
+"rough": 0.9,
+"tex": "linen",
+"tile": [
+1,
+1
+]
+},
+"fabric_blue": {
+"color": "#5d7488",
+"rough": 0.95,
+"tex": "linen",
+"tile": [
+1,
+1
+]
+},
+"bedding_white": {
+"color": "#f3f1ec",
+"rough": 0.95,
+"tex": "linen",
+"tile": [
+1,
+1
+]
+},
+"leather_brown": {
+"color": "#5a4236",
+"rough": 0.55
+},
+"curtain_sheer": {
+"color": "#f7f6f2",
+"rough": 0.9,
+"opacity": 0.6
+},
+"wood_oak": {
+"color": "#ffffff",
+"rough": 0.5,
+"tex": "oak",
+"tile": [
+2,
+4
+]
+},
+"wood_walnut": {
+"color": "#ffffff",
+"rough": 0.45,
+"tex": "walnut",
+"tile": [
+2,
+4
+]
+},
+"wood_dark": {
+"color": "#ffffff",
+"rough": 0.45,
+"tex": "darkwood",
+"tile": [
+2,
+4
+]
+},
+"rug_diamond": {
+"color": "#ffffff",
+"rough": 1,
+"tex": "rug_diamond",
+"tile": [
+8,
+10
+]
+},
+"rug_persian": {
+"color": "#ffffff",
+"rough": 1,
+"tex": "rug_persian",
+"tile": [
+8,
+10
+]
+},
+"rug_faded": {
+"color": "#ffffff",
+"rough": 1,
+"tex": "rug_faded",
+"tile": [
+8,
+10
+]
+},
+"art_a": {
+"color": "#ffffff",
+"rough": 0.7,
+"tex": "art_a",
+"tile": [
+3,
+3
+]
+},
+"art_b": {
+"color": "#ffffff",
+"rough": 0.7,
+"tex": "art_b",
+"tile": [
+3,
+3
+]
+},
+"art_c": {
+"color": "#ffffff",
+"rough": 0.7,
+"tex": "art_c",
+"tile": [
+5,
+3
+]
+},
+"art_d": {
+"color": "#ffffff",
+"rough": 0.7,
+"tex": "art_d",
+"tile": [
+3,
+3
+]
+},
+"ceramic_white": {
+"color": "#efece5",
+"rough": 0.3
+},
+"ceramic_clay": {
+"color": "#c9a58c",
+"rough": 0.7
+},
+"ceramic_teal": {
+"color": "#2f7f86",
+"rough": 0.2
+},
+"leaf_green": {
+"color": "#4f6f3a",
+"rough": 0.6
+},
+"leaf_dark": {
+"color": "#33502d",
+"rough": 0.55
+},
+"palm_frond": {
+"color": "#5f7f3c",
+"rough": 0.6
+},
+"bark_palm": {
+"color": "#8d7a63",
+"rough": 0.95
+},
+"bark_oak": {
+"color": "#6a5b4c",
+"rough": 0.95
+},
+"hedge": {
+"color": "#3f5f2e",
+"rough": 0.8
+},
+"fruit_pear": {
+"color": "#b98a3c",
+"rough": 0.5
+},
+"lamp_shade": {
+"color": "#fff6e6",
+"rough": 0.8,
+"emissive": "#ffdcae",
+"emissiveStrength": 1.5
+},
+"bulb_glow": {
+"color": "#fff3d2",
+"rough": 0.4,
+"emissive": "#ffdca6",
+"emissiveStrength": 6
+},
+"screen_off": {
+"color": "#0b0c0e",
+"rough": 0.08
+},
+"screen_ui": {
+"color": "#16324a",
+"rough": 0.2,
+"emissive": "#2f7fb8",
+"emissiveStrength": 0.6
+},
+"neighbor_wall": {
+"color": "#d9cbb8",
+"rough": 0.9
+},
+"neighbor_roof": {
+"color": "#6b6560",
+"rough": 0.95
+},
+"cardboard": {
+"color": "#b08d62",
+"rough": 0.9
+},
+"label_yellow": {
+"color": "#f2d21f",
+"rough": 0.6
+},
+"label_white": {
+"color": "#f4f4f0",
+"rough": 0.6
+}
+}
