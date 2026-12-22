@@ -35,3 +35,4 @@ Check a view: `python3 tools/v2/bake.py verify --eye X,Y,h --at X,Y,h --light sk
 - Direct and gathered light are denoised apart; gathered light on wide charts at half resolution.
 - `valid` is a short AO bake that finds texels buried in other geometry. They are filled from their neighbours before denoising (OIDN lightmap filter), so they do not bleed.
 - Thin charts (trim, frames, mantels) are smoothed in the real world instead: each texel averages its nearest neighbours in the same plane facing the same way, across chart borders (`narrow()`).
+- Final run: about 2 hours on two free cores, 3 GB peak. Draft: 28 minutes. Expect up to 30 MB of lightmaps for desktop and about 9 MB for phones.

@@ -427,13 +427,13 @@ def bake():
             np.savez(f + '.tmp.npz', img=(acc / n0).astype(np.float32), spp=n0, stamp=stamp); os.replace(f + '.tmp.npz', f); json.dump(T, open(TF, 'w'))
         log(f'{a}_{k}: {n0} spp, {T[f"{a}_{k}"]:.0f}s, mean {acc[..., :3].mean() / n0:.4f}'); return acc / n0
     # ---- masks
-    good, goodh, px = {}, {}, np.load(OUT + '/probes.npz')
+    good, goodh, CH, px = {}, {}, {}, np.load(OUT + '/probes.npz')
     for a in ATL:
-        lights('valid'); glowing(0); show(a, 'valid'); s.world.light_settings.distance = .1; v = accumulate(a, 'valid', recv(a), 8, 'AO', 4); good[a] = (v[..., 3] > .5) & (v[..., 0] > .12); R = size[a]; goodh[a] = good[a].reshape(R // 2, 2, R // 2, 2).any((1, 3))
+        lights('valid'); glowing(0); show(a, 'valid'); s.world.light_settings.distance = .1; v = accumulate(a, 'valid', recv(a), 8, 'AO', 4); good[a] = (v[..., 3] > .5) & (v[..., 0] > .12); R = size[a]; goodh[a] = good[a].reshape(R // 2, 2, R // 2, 2).any((1, 3)); CH[a] = Charts((v[..., 3] > .5).reshape(R // 2, 2, R // 2, 2).any((1, 3)), goodh[a])
     def half(v, a): R = size[a]; w = good[a][..., None].astype(np.float32); q = (v * w).reshape(R // 2, 2, R // 2, 2, 3).sum((1, 3)) / np.maximum(w.reshape(R // 2, 2, R // 2, 2, 1).sum((1, 3)), 1); return q
     def smooth(q, ok, a):
         """half-resolution light for the glow: inpaint, denoise, flat probe patches"""
-        r = fill(q, ok); r = np.maximum(denoise(r), 0); r = fill(r, ok)
+        c = CH[a]; c.good = ok & (c.lab > 0); S = c.scale(q); r = fill(np.maximum(denoise(fill(q / S, ok)), 0), ok) * S
         for x, y in px[a + '_px'] if a + '_px' in px else []: p = q[y // 2:y // 2 + 4, x // 2:x // 2 + 4]; r[y // 2:y // 2 + 4, x // 2:x // 2 + 4] = p.mean((0, 1))
         return r
     def setlit(a, v): h = v.shape[0]; b = np.ones((h, h, 4), np.float32); b[..., :3] = v; lit[a].pixels.foreach_set(b.ravel()); lit[a].update()
@@ -498,7 +498,7 @@ def narrow(a, R, good, reach):
     z = np.load(f'{OUT}/charts_{a}.npz'); P, N, uv = z['P'], z['N'], z['uv'].astype(np.float64) * R - .5; ids = np.zeros((R, R), np.int32)
     for i, t in enumerate(np.round(uv * 16).astype(np.int32)): cv2.fillConvexPoly(ids, t, i + 1, shift=4)
     m = ids > 0; lab, n = ndimage.label(m); d = cv2.distanceTransform(m.astype(np.uint8), cv2.DIST_L2, 3); wide = ndimage.maximum(d, lab, np.arange(n + 1)); wide[0] = 99
-    tm = wide[lab] < 7; del d; yx = np.argwhere(m); t = ids[m] - 1; del ids; q = yx[:, ::-1].astype(np.float64); A0, e1, e2 = uv[t, 0], uv[t, 1] - uv[t, 0], uv[t, 2] - uv[t, 0]; det = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]; det = np.where(np.abs(det) < 1e-9, 1e-9, det); w = q - A0
+    tm = wide[lab] < 10; del d; yx = np.argwhere(m); t = ids[m] - 1; del ids; q = yx[:, ::-1].astype(np.float64); A0, e1, e2 = uv[t, 0], uv[t, 1] - uv[t, 0], uv[t, 2] - uv[t, 0]; det = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]; det = np.where(np.abs(det) < 1e-9, 1e-9, det); w = q - A0
     b1 = np.clip((w[:, 0] * e2[:, 1] - w[:, 1] * e2[:, 0]) / det, 0, 1); b2 = np.clip((e1[:, 0] * w[:, 1] - e1[:, 1] * w[:, 0]) / det, 0, 1); k = np.maximum(1, b1 + b2); b1, b2 = b1 / k, b2 / k; b = np.stack([1 - b1 - b2, b1, b2], 1)[..., None]
     F = np.concatenate([(P[t] * b).sum(1), (N[t] * b).sum(1) * reach * 1.6], 1).astype(np.float32); ok = good[m]; tgt = tm[m]
     if not tgt.any() or not ok.any(): return None
@@ -516,6 +516,14 @@ def apply_narrow(nb, raw, v, passes):
             w = wt[i:i + 200000, :, None]; W = w.sum(1); m = (x[ix[i:i + 200000]] * w).sum(1) / np.maximum(W, 1e-9); o = W[:, 0] > 1e-3; out[i:i + 200000][o] = m[o]
         v[ty[:, 0], ty[:, 1]] = out
     done[ty[:, 0], ty[:, 1]] = True; return done
+class Charts:
+    """per-chart brightness: filters run on light divided by the mean of its chart, so a sunny chart cannot bleed into a dark neighbour across the gutter"""
+    def __init__(s, cov, good):
+        import cv2; from scipy import ndimage
+        s.lab, n = ndimage.label(cov); s.n = n + 1; s.good = good; ix = ndimage.distance_transform_edt(s.lab == 0, return_distances=False, return_indices=True); s.near = s.lab[ix[0], ix[1]]
+    def scale(s, v):
+        w = s.good; l = s.lab[w]; c = np.bincount(l, minlength=s.n); m = np.stack([np.bincount(l, v[..., k][w], s.n) for k in range(3)], 1) / np.maximum(c, 1)[:, None]; g = m.mean(1, keepdims=True)
+        glob = max(float(v[w].mean()), 1e-9); m = np.maximum(m, np.maximum(g * .05, glob * .01)); m[c == 0] = glob; return m[s.near].astype(np.float32)
 def denoise(v, mb=700):
     """OIDN lightmap filter with a memory cap (it tiles by itself)"""
     from pyoidn import Device; from pyoidn.filter import Filter, OIDN_FILTER_TYPE_RT_LIGHTMAP, OIDN_FORMAT_FLOAT3
@@ -527,9 +535,9 @@ def encode():
     from PIL import Image; import cv2
     pj = json.load(open(OUT + '/prep.json')); size = pj['size']; pr = np.load(OUT + '/probes.npz'); man = dict(encoding='irradiance = pow(texel.rgb * texel.a, 3.0) * range; linear data, no sRGB, alpha is not premultiplied', units='true irradiance E: outgoing radiance = albedo / PI * E (three.js lightMap intensity 1)',
         flipY=False, uv='TEXCOORD_1', mips='LOD 0 to 2 only (4 px chart padding; 8 px probe patches)', layers=dict(sky='blue sky only', day='sun az 150 el 52', gold='sun az 247 el 17', lamp='all ceiling and table lamps', open='roof and ceilings away, uniform white sky (radiance 1), 3 bounces: dollhouse and plan light, or a few percent as fill; int and fix only; ceilings hold soft occlusion', furnao='MULTIPLIER (0..1) for the int atlas, apply only while furniture is shown'), atlases={})
-    def save(name, v):
+    def save(name, v, cov):
         """v: bottom-up linear image. RGB = cbrt(E / range) / A, where A (lossless alpha) is a smooth local maximum: dim rooms keep the top codes of RGB, so neither 8 bits nor the lossy step can mottle them"""
-        r = float(np.percentile(v.max(-1)[v.max(-1) > 0], 99.9)) if v.max() > 0 else 1.; r = max(r, 1e-4)
+        r = float(np.percentile(v[cov].max(-1), 99.9)); r = max(r, 1e-4)
         for suf, im in (('', v), ('_s', cv2.resize(v, (v.shape[1] // 2, v.shape[0] // 2), interpolation=cv2.INTER_AREA))):
             c = np.clip(im / r, 0, 1) ** (1 / 3); k = 25 if not suf else 13; al = cv2.blur(cv2.dilate(c.max(-1), np.ones((k, k), np.uint8)), (k, k)); al = np.maximum(al, c.max(-1)); al = np.clip(np.ceil(al * 255 / 6) * 6, 12, 255).astype(np.uint8)
             e = np.clip(c / (al[..., None] / 255), 0, 1) * 255; Image.fromarray(np.dstack([np.round(e).astype(np.uint8), al])[::-1]).save(f'{LM}/{name}{suf}.webp', quality=95, method=5, exact=True)
@@ -540,7 +548,7 @@ def encode():
         z = np.load(vf)['img']; cov = z[..., 3] > .5 if z[..., 3].max() > 0 else z[..., 0] > 0; good = cov & (z[..., 0] > .12); px = pr[a + '_px'] if a + '_px' in pr else []; N = pr[a + '_n'] if len(px) else None
         pm = np.zeros((R, R), bool)
         for x, y in px: pm[y:y + 8, x:x + 8] = True
-        sam = good.copy(); good &= ~pm; layers = {}; nb = narrow(a, R, good, .5 if a != 'ext' else 1.2)
+        sam = good.copy(); good &= ~pm; layers = {}; CH = Charts(cov, good); nb = narrow(a, R, good, .5 if a != 'ext' else 1.2)
         g = (np.stack(np.meshgrid(np.arange(8), np.arange(8)), -1) - 1) / 5; dirs = oct_dec(np.clip(g, 0, 1))
         basis = lambda n: np.concatenate([np.maximum(n, 0) ** 2, np.maximum(-n, 0) ** 2], -1)
         def coarse(g, ok):
@@ -564,12 +572,19 @@ def encode():
                 if ok.sum() < 6: ok = np.ones(64, bool)
                 e = e[ok]; m = e.mean(0); X = basis(n[ok]); lam = 1.5
                 c = np.linalg.solve(X.T @ X + lam * np.eye(6), X.T @ (e - m)) + m; pv.append(np.maximum(basis(dirs) @ c, m * .05))
-            sun = l in ('day', 'gold'); v = np.maximum(denoise(fill(d, good)), 0); v = fill(v, good | (apply_narrow(nb, d, v, 3) if nb and not sun else False))
-            if g is not None: h = coarse(g, good); v += fill(h, good | (apply_narrow(nb, g, h, 4) if nb else False))
+            def clean(x, soft, passes):
+                S = CH.scale(x); v = coarse(x / S, good) if soft else np.maximum(denoise(fill(x / S, good)), 0); done = good
+                def cap(q):   # nothing brighter than the chart's own light, in the gutter too: filtered neighbours must not leak in
+                    top = np.zeros(CH.n, np.float32); np.maximum.at(top, CH.lab[good], q[good].max(-1)); return top[CH.near][..., None]
+                v = np.minimum(v, np.maximum(cap(x / S), .5))
+                if nb and passes: v *= S; done = good | apply_narrow(nb, x, v, passes); v /= S
+                return np.minimum(fill(v, done), cap(v)) * S
+            v = clean(d, False, 0 if l in ('day', 'gold') else 12)
+            if g is not None: v += clean(g, True, 6)
             if l == 'furnao': v = np.minimum(v, 1)
             for (x, y), p in zip(px, pv): v[y:y + 8, x:x + 8] = p
             if l == 'furnao': v = np.repeat(v.mean(-1, keepdims=True), 3, -1)
-            np.save(f'{RAW}/{a}_{l}.final.npy', v.astype(np.float16)); r = save(f'{a}_{l}', v)
+            np.save(f'{RAW}/{a}_{l}.final.npy', v.astype(np.float16)); r = save(f'{a}_{l}', v, cov)
             layers[l] = dict(file=f'{a}_{l}.webp', small=f'{a}_{l}_s.webp', range=round(r, 5), **({'multiply': True} if l == 'furnao' else {}))
             log(f'{a}_{l}: range {r:.3f}, {os.path.getsize(f"{LM}/{a}_{l}.webp") / 1e3:.0f} kB, {time.time() - t:.0f}s')
         man['atlases'][a] = dict(size=R, layers=layers)
@@ -578,33 +593,35 @@ def encode():
 def report():
     pj = json.load(open(OUT + '/prep.json')); T = json.load(open(OUT + '/times.json')) if os.path.exists(OUT + '/times.json') else {}
     for a, s in pj['stats'].items(): print(f"{a}: {s['size']} px, {s['charts']} charts, {s['covered'] * 100:.0f}% covered, {s['probes']} probe patches, texels per ft {s['texels_per_ft']}")
-    print('bake seconds:', T, 'total', round(sum(T.values())))
+    print('bake seconds:', T, 'total', round(sum(v if isinstance(v, (int, float)) else sum(x for x in v if isinstance(x, (int, float))) for v in T.values())))
     man = json.load(open(LM + '/manifest.json')); miss = [f'{a}_{l}' for a in pj['stats'] for l in PLAN if a in PLAN[l] and l not in man['atlases'].get(a, {}).get('layers', {})]
     if miss: print('WARNING, layers missing:', miss)
     sz = lambda p: sum(os.path.getsize(f) for f in glob.glob(p)) / 1e6; s = sz(LM + '/*_s.webp'); print(f"lightmaps: {sz(LM + '/*.webp') - s:.2f} MB desktop, {s:.2f} MB phone (_s)")
     g = LM + '/../house.glb'; print(f'house.glb {os.path.getsize(g) / 1e6:.2f} MB')
 def verify():
-    """--eye X,Y,h --at X,Y,h [--fov 75] [--light sky|day|gold|lamp] : out/verify.png = lightmap*albedo | Cycles. Both use the bake materials, camera sees irradiance*albedo only."""
+    """--eye X,Y,h --at X,Y,h [--fov 75] [--light sky|day|gold|lamp] [--lm-only] [--furn] : out/verify.png = lightmap*albedo | Cycles. Both use the bake materials, camera sees irradiance*albedo only."""
     import bpy; from mathutils import Vector; from PIL import Image
     import build as B; K = B.K; l = arg('light', 'sky'); man = json.load(open(LM + '/manifest.json')); W, Hh = 480, 320; res = []
-    for mode in ('lm', 'cycles'):
+    for mode in ('lm',) if '--lm-only' in A else ('lm', 'cycles'):
         bpy.ops.wm.open_mainfile(filepath=OUT + ('/bake.blend')); s = bpy.context.scene; O = bpy.data.objects; lights(l)
         for o in O:
-            if 'furn' in o.name: o.hide_render = True
+            if ('furn' in o.name and '--furn' not in A) or (l == 'open' and o.name.endswith('R') and o.name[:2] in ('A_', 'O_')): o.hide_render = True
         if mode == 'lm':
-            for n, a in [(o.name, a) for o in O for a in ('int', 'fix', 'ext') if o.type == 'MESH' and o.name[:2] in ('A_', 'O_') and a in o.name]:
+            for n, a in [(o.name, a) for o in O for a in ('int', 'fix', 'ext') if o.type == 'MESH' and o.name[:2] in ('A_', 'O_') and 'none' not in o.name and a == ('fix' if 'furn' in o.name else o.name[2:5])]:
                 if n not in O or l not in man['atlases'].get(a, {}).get('layers', {}): continue
                 L = man['atlases'][a]['layers'][l]; im = bpy.data.images.load(os.path.join(LM, L['file'])); im.colorspace_settings.name = 'Non-Color'; im.alpha_mode = 'CHANNEL_PACKED'
                 for i, m in enumerate(O[n].data.materials):
+                    if any(x.type == 'BSDF_TRANSPARENT' for x in m.node_tree.nodes): continue
                     m = m.copy(); O[n].data.materials[i] = m; nt = m.node_tree; dif = next((x for x in nt.nodes if x.type == 'BSDF_DIFFUSE'), None); col = tuple(dif.inputs[0].default_value) if dif else (.5, .5, .5, 1); nt.nodes.clear(); N = nt.nodes.new; ln = nt.links.new
                     u, t, p, e, o = N('ShaderNodeUVMap'), N('ShaderNodeTexImage'), N('ShaderNodeVectorMath'), N('ShaderNodeEmission'), N('ShaderNodeOutputMaterial'); u.uv_map = 'UV1'; t.image = im; p2, p3 = N('ShaderNodeVectorMath'), N('ShaderNodeVectorMath')
                     p.operation = p2.operation = p3.operation = 'MULTIPLY'; k = L['range'] / math.pi; p3.inputs[1].default_value = [c * k for c in col[:3]]; pa = N('ShaderNodeVectorMath'); pa.operation = 'MULTIPLY'; ln(u.outputs[0], t.inputs[0]); ln(t.outputs[0], pa.inputs[0]); ln(t.outputs[1], pa.inputs[1]); ln(pa.outputs[0], p.inputs[0]); ln(pa.outputs[0], p.inputs[1]); ln(p.outputs[0], p2.inputs[0]); ln(pa.outputs[0], p2.inputs[1]); ln(p2.outputs[0], p3.inputs[0]); ln(p3.outputs[0], e.inputs[0]); ln(e.outputs[0], o.inputs[0])
         e, t = [Vector([float(v) for v in arg(k).split(',')]) for k in ('eye', 'at')]; c = bpy.data.cameras.new('C'); c.angle = math.radians(float(arg('fov', '75'))); c.clip_start = .1; c.clip_end = 2000
         o = bpy.data.objects.new('C', c); o.location = e; o.rotation_euler = (t - e).to_track_quat('-Z', 'Y').to_euler(); s.collection.objects.link(o); s.camera = o; s.render.resolution_x, s.render.resolution_y = W, Hh
-        s.render.engine = 'CYCLES'; s.cycles.samples = 16 if mode == 'lm' else 256; s.cycles.max_bounces = 0 if mode == 'lm' else 10; s.cycles.diffuse_bounces = 10; s.cycles.transparent_max_bounces = 16; s.cycles.use_denoising = mode != 'lm'; s.view_settings.view_transform = 'Raw'
+        s.render.engine = 'CYCLES'; s.cycles.samples = 16 if mode == 'lm' else 256; s.cycles.max_bounces = 1 if mode == 'lm' else 10; s.cycles.diffuse_bounces = 10; s.cycles.transparent_max_bounces = 16; s.cycles.use_denoising = mode != 'lm'; s.view_settings.view_transform = 'Raw'
         s.render.image_settings.file_format = 'OPEN_EXR'; s.render.filepath = f'{OUT}/v_{mode}.exr'
         with Lock(): bpy.ops.render.render(write_still=True)
         im = bpy.data.images.load(s.render.filepath); b = np.empty(W * Hh * 4, np.float32); im.pixels.foreach_get(b); res.append(b.reshape(Hh, W, 4)[::-1, :, :3])
+    if len(res) == 1: res.append(res[0])
     a, b = res; k = .6 / max(1e-6, np.percentile(b, 90)); im = np.clip(np.concatenate([a, b], 1) * k, 0, 1) ** (1 / 2.2); Image.fromarray((im * 255).astype(np.uint8)).save(arg('png', OUT + '/verify.png'))
     print(f'mean lm {a.mean():.4f} cycles {b.mean():.4f}; median ratio {np.median((a.mean(-1) + 1e-4) / (b.mean(-1) + 1e-4)):.3f}; median abs diff {np.median(np.abs(a - b)) / b.mean() * 100:.1f}%')
 
