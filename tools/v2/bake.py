@@ -3,7 +3,7 @@
   bake    irradiance per atlas and layer in Cycles, in short resumable passes, each under the shared render lock
   encode  inpaint, denoise (OIDN lightmap filter), dilate, cube-root webp + manifest
   verify  render lightmap*albedo beside a real Cycles render from the same camera
-Options: --draft  --standin  --parts a,b  --only int_sky,ext_day  --spp 64  --force  --out DIR (default tools/v2/out)  --assets DIR (default app/v2/assets)"""
+Options: --draft  --standin  --parts a,b  --only int_sky,ext_day  --spp 64  --force  --final-spp (draft size, final samples)  --out DIR (default tools/v2/out)  --assets DIR (default app/v2/assets)"""
 import sys, os, json, math, time, fcntl, hashlib, glob
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
@@ -16,10 +16,12 @@ os.makedirs(RAW, exist_ok=True); os.makedirs(LM, exist_ok=True)
 
 SIZE = {'int': 3072, 'fix': 2048, 'ext': 2048}
 if DRAFT: SIZE = {'int': 2048, 'fix': 2048, 'ext': 1536}
-# target samples per texel, already multiplied by what each layer needs
-SPP = {'int': {'sky': 96, 'day': 32, 'gold': 32, 'lamp': 24, 'furnao': 16}, 'fix': {'sky': 96, 'day': 32, 'gold': 32, 'lamp': 32}, 'ext': {'sky': 32, 'day': 16, 'gold': 16, 'lamp': 16}}
-if DRAFT: SPP = {a: {l: max(8, n // 6 // 8 * 8) for l, n in v.items()} for a, v in SPP.items()}
-if arg('spp'): SPP = {a: {l: int(arg('spp')) for l in v} for a, v in SPP.items()}
+# samples per texel: layer -> atlas -> (direct, final gather). The rounds between them use 16 at half resolution.
+PLAN = {'sky': {'ext': (32, 16), 'int': (256, 64), 'fix': (256, 64)}, 'day': {'ext': (16, 16), 'int': (16, 64), 'fix': (16, 64)}, 'gold': {'ext': (16, 16), 'int': (16, 64), 'fix': (16, 64)},
+        'lamp': {'ext': (32, 16), 'int': (48, 48), 'fix': (48, 48)}, 'open': {'int': (48, 32), 'fix': (48, 32)}, 'furnao': {'int': (24, 0)}}
+ROUNDS = 7
+if DRAFT and '--final-spp' not in A: PLAN = {l: {a: tuple(max(8, x // 6 // 8 * 8) if x else 0 for x in v) for a, v in p.items()} for l, p in PLAN.items()}
+if arg('spp'): PLAN = {l: {a: tuple(int(arg('spp')) if x else 0 for x in v) for a, v in p.items()} for l, p in PLAN.items()}
 PASS_TEXSAMPLES = 60e6   # texel-samples per locked pass (a few minutes at most)
 PATCH, NS = 8, 64
 def log(*a): print(time.strftime('%H:%M:%S'), *a, flush=True)
@@ -200,7 +202,7 @@ def prep():
         for k in ('lm',): o.pop(k, None)
         if o.get('inst'): continue
         if o.pop('nobake', 0): log('not baked:', o.name, len(P), 'triangles'); continue
-        if all(n in CLEAR for n in names): occ.append((o['g'] == 'furn', P, N, [names[i] for i in mi])); continue
+        if all(n in CLEAR for n in names): occ.append((o['g'], P, N, [names[i] for i in mi])); continue
         a = atlas_of(K, o, c); o['lm'] = a; o.data.uv_layers.new(name='UV1')
         cr = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); ar = np.linalg.norm(cr, axis=1) / 2
         # weld by position for connectivity
@@ -263,9 +265,9 @@ def prep():
                 s.setdefault('smp', []).append(len(px) - 1)
         for s in S:
             uv = s['uv'].reshape(-1, 2).astype(np.float32); s['o'].data.uv_layers['UV1'].data.foreach_set('uv', uv.ravel())
-            nm = 'A_furn' if s['furn'] else 'A_' + a; q = ~s['prb']; mt = np.array(s['mats'], object)
+            base = ('furn' if s['furn'] else a) + ('R' if s['o']['g'] in ('ceil', 'roof') else ''); nm = 'A_' + base; q = ~s['prb']; mt = np.array(s['mats'], object)
             if q.any(): bake.setdefault(nm, []).append((s['P'][q], s['N'][q], mt[q], s['uv'][q]))
-            if s['prb'].any(): bake.setdefault('O_furn' if s['furn'] else 'O_all', []).append((s['P'][~q], s['N'][~q], mt[~q], None))
+            if s['prb'].any(): bake.setdefault('O_' + base, []).append((s['P'][~q], s['N'][~q], mt[~q], s['uv'][~q]))
             for k in s.get('smp', []):   # tiny receiver quads, one per texel of the patch
                 p, n = pp[k], pn[k]; h = np.where(np.abs(n[:, 2:3]) < .9, [[0, 0, 1.]], [[1., 0, 0]]); tx = np.cross(h, n); tx /= np.linalg.norm(tx, axis=1, keepdims=True); ty = np.cross(n, tx); e = .001
                 c4 = np.stack([p - e * tx - e * ty, p + e * tx - e * ty, p + e * tx + e * ty, p - e * tx + e * ty], 1)
@@ -291,7 +293,7 @@ def prep():
     for o in meshes():
         if not o.get('inst'): bpy.data.objects.remove(o)
         else: o.hide_render = False
-    for fu, P, N, m in occ: bake.setdefault('O_furn' if fu else 'O_all', []).append((P, N, np.array(m, object), None))
+    for fu, P, N, m in occ: bake.setdefault('O_none' + ('furn' if fu == 'furn' else 'R' if fu in ('ceil', 'roof') else ''), []).append((P, N, np.array(m, object), None))
     simple = {}
     def mat(n):
         if n not in simple: simple[n] = bake_mat(K, n)
@@ -352,64 +354,130 @@ def lights(layer):
     shot.lighting({'sky': 'day', 'day': 'day', 'gold': 'gold', 'lamp': 'night'}.get(layer, 'clay'))
     bg = next(n for n in bpy.context.scene.world.node_tree.nodes if n.type == 'BACKGROUND')
     if layer in ('day', 'gold', 'lamp'): bg.inputs[1].default_value = 0
-    if layer in ('valid', 'furnao'): bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = 1
+    if layer in ('valid', 'furnao', 'open'): bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = 1
     for o in bpy.data.objects:
         if o.name.startswith('Sun'): o.hide_render = layer not in ('day', 'gold')
 def bake():
-    import bpy
+    """Per layer: direct light, then radiosity. The lit scene is stored in the lightmaps themselves and glows (albedo * light); each round
+    gathers it with one ray per sample. Every ray returns light, so dim rooms get smooth where path tracing through small windows does not.
+    ROUNDS rounds at half resolution, then a final gather at full resolution: ROUNDS + 1 diffuse bounces."""
+    import bpy, cv2
     import build as B; K = B.K
     pj = json.load(open(OUT + '/prep.json')); stamp, size = pj['stamp'], pj['size']; only = arg('only'); only = only.split(',') if only else None
-    todo = []
-    for a in ('int', 'fix', 'ext'):
-        if a not in pj['stats']: continue
-        for l in ['valid'] + list(SPP[a]):
-            spp = 8 if l == 'valid' else SPP[a][l]; nm = f'{a}_{l}'
-            if only and nm not in only and l != 'valid': continue
-            f = f'{RAW}/{nm}.npz'; have = 0
-            if os.path.exists(f) and '--force' not in A:
-                z = np.load(f); have = int(z['spp']) if str(z['stamp']) == stamp else 0
-            if have < spp: todo.append((a, l, spp, have))
-    if not todo: log('all layers are baked'); return
-    log('to bake:', ', '.join(f'{a}_{l} {h}/{n}' for a, l, n, h in todo)); bpy.ops.wm.open_mainfile(filepath=OUT + '/bake.blend')
-    s = bpy.context.scene; s.render.engine = 'CYCLES'; cy = s.cycles; cy.device = 'CPU'; s.render.threads_mode = 'AUTO'; O = bpy.data.objects
-    cy.max_bounces = 8; cy.diffuse_bounces = 6 if not DRAFT else 4; cy.transparent_max_bounces = 16; cy.sample_clamp_indirect = 6; cy.sample_clamp_direct = 0; cy.use_adaptive_sampling = False; cy.caustics_reflective = cy.caustics_refractive = False
+    TF = OUT + '/times.json'; T = json.load(open(TF)) if os.path.exists(TF) else {}; ATL = [a for a in ('ext', 'int', 'fix') if a in pj['stats']]
+    path = lambda a, k: f'{RAW}/{a}_{k}.npz'
+    def have(a, k):
+        f = path(a, k)
+        if not os.path.exists(f): return 0
+        z = np.load(f); return int(z['spp']) if str(z['stamp']) == stamp else 0
+    jobs = {l: [(a, k, n) for a in ATL if a in S for k, n in (('dir', S[a][0]), ('ind', S[a][1])) if n] for l, S in PLAN.items() if not only or l in only}
+    if '--force' in A:
+        for f in glob.glob(RAW + '/*.npz'):
+            if any(f'_{l}_' in f for l in jobs): os.remove(f)
+    jobs = {l: j for l, j in jobs.items() if any(have(a, f'{l}_{k}') < n for a, k, n in j)}
+    if not jobs and all(have(a, 'valid') for a in ATL): log('all layers are baked'); return
+    log('to bake:', ', '.join(jobs)); bpy.ops.wm.open_mainfile(filepath=OUT + '/bake.blend')
+    s = bpy.context.scene; s.render.engine = 'CYCLES'; cy = s.cycles; cy.device = 'CPU'; s.render.threads_mode = 'AUTO'; O = {o.name: o for o in bpy.data.objects if o.type == 'MESH'}
+    cy.max_bounces = cy.diffuse_bounces = 0; cy.transparent_max_bounces = 24; cy.sample_clamp_indirect = cy.sample_clamp_direct = 0; cy.use_adaptive_sampling = False; cy.use_light_tree = True
     s.render.bake.margin = 0; s.render.bake.use_clear = False; s.render.use_persistent_data = True; s.render.bake.use_selected_to_active = False
-    bpy.ops.object.select_all(action='DESELECT'); T = json.load(open(OUT + '/times.json')) if os.path.exists(OUT + '/times.json') else {}
-    black = bpy.data.materials.new('furn_ao'); black.use_nodes = True; nt = black.node_tree; nt.nodes.clear(); lp, mr, tr, df, mx, ou = [nt.nodes.new('ShaderNode' + x) for x in ('LightPath', 'MapRange', 'BsdfTransparent', 'BsdfDiffuse', 'MixShader', 'OutputMaterial')]
-    df.inputs[0].default_value = (0, 0, 0, 1); mr.inputs[1].default_value, mr.inputs[2].default_value = 1.5, 5; nt.links.new(lp.outputs['Ray Length'], mr.inputs[0]); nt.links.new(mr.outputs[0], mx.inputs[0]); nt.links.new(df.outputs[0], mx.inputs[1]); nt.links.new(tr.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], ou.inputs[0])
-    for a, l, spp, have in todo:
-        R = size[a]; im = bpy.data.images.new('T', R, R, alpha=True, float_buffer=True, is_data=True)
-        recv = [O[n] for n in {'int': ['A_int'], 'fix': ['A_fix', 'A_furn'], 'ext': ['A_ext']}[a] if n in O]
-        if not recv: continue
-        hidef = a == 'int' and l != 'furnao'
-        for o in O:
-            if o.type == 'MESH': o.hide_render = hidef and o.name in ('A_furn', 'O_furn'); o.visible_diffuse = o.visible_shadow = True; o.hide_set(False)
-        lights(l); swapped = []
-        if l == 'furnao':
-            for o in O:
-                if o.type == 'MESH' and o.name not in ('A_furn', 'O_furn'): o.visible_diffuse = o.visible_shadow = False
-                elif o.type == 'MESH': swapped.append((o, list(o.data.materials))); [o.data.materials.__setitem__(i, black) for i in range(len(o.data.materials))]
-        for o in recv:
-            for m in o.data.materials:
-                n = next((n for n in m.node_tree.nodes if n.type == 'TEX_IMAGE'), None) or m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = im; m.node_tree.nodes.active = n; n.select = True
-            o.data.uv_layers.active = o.data.uv_layers['UV1']
-        tex = pj['stats'][a]['texels']; step = max(8, min(spp, int(PASS_TEXSAMPLES / tex) // 8 * 8)); f = f'{RAW}/{a}_{l}.npz'
-        acc = np.load(f)['img'] * have if have else np.zeros((R, R, 4 if l == 'valid' else 3), np.float32)
-        while have < spp:
-            n = min(step, spp - have); cy.samples = n; cy.seed = have + 1; s.world.light_settings.distance = .1
+    # ---- every bake object gets its own material copies: a target image, and an optional glow = albedo * LIT
+    lit = {}
+    for a in ATL: h = size[a] // 2; lit[a] = bpy.data.images.new('LIT_' + a, h, h, alpha=False, float_buffer=True, is_data=True)
+    glow, tgt = [], []; amb = []
+    atlas = lambda n: 'fix' if 'furn' in n else next((a for a in ATL if a in n), None)
+    for n, o in O.items():
+        part = n[:2] in ('A_', 'O_'); a = atlas(n) if part and 'none' not in n else None
+        for i, m in enumerate(o.data.materials):
+            m = m.copy(); o.data.materials[i] = m; m.cycles.emission_sampling = 'NONE'; nt = m.node_tree; N, L = nt.nodes.new, nt.links.new
+            if n.startswith('A_'): t = N('ShaderNodeTexImage'); t.name = 'TGT'; tgt.append((o, m, t))
+            dif = [x for x in nt.nodes if x.type in ('BSDF_DIFFUSE', 'BSDF_TRANSLUCENT')]
+            if part and a is None or not dif: continue
+            col = np.sum([list(x.inputs[0].default_value)[:3] for x in dif], 0); em, st, ad = N('ShaderNodeEmission'), N('ShaderNodeValue'), N('ShaderNodeAddShader'); st.outputs[0].default_value = 0
+            out = next(x for x in nt.nodes if x.type == 'OUTPUT_MATERIAL'); src = out.inputs[0].links[0].from_socket
+            if a:
+                uv, im, mu = N('ShaderNodeUVMap'), N('ShaderNodeTexImage'), N('ShaderNodeVectorMath'); uv.uv_map = 'UV1'; im.image = lit[a]; im.extension = 'EXTEND'; mu.operation = 'MULTIPLY'; mu.inputs[1].default_value = col
+                L(uv.outputs[0], im.inputs[0]); L(im.outputs[0], mu.inputs[0]); L(mu.outputs[0], em.inputs[0]); glow.append(st)
+            else: em.inputs[0].default_value = (*col, 1); amb.append(st)   # instanced plants: a flat share of the outdoor light
+            L(st.outputs[0], em.inputs[1]); L(src, ad.inputs[0]); L(em.outputs[0], ad.inputs[1]); L(ad.outputs[0], out.inputs[0])
+    for o in O.values(): o.hide_set(False)
+    def glowing(on, ambient=0):
+        for v in glow: v.outputs[0].default_value = float(on)
+        for v in amb: v.outputs[0].default_value = ambient if on else 0.
+    def show(a, l):
+        """furniture is absent for int and ext; the open layer has no roof and no ceilings"""
+        for n, o in O.items(): o.hide_render = ('furn' in n and a != 'fix') or (l == 'open' and n[:2] in ('A_', 'O_') and n.endswith('R')); o.visible_diffuse = o.visible_shadow = True
+    def recv(a, ceil=None): return [o for n, o in O.items() if n.startswith('A_') and atlas(n) == a and (ceil is None or n.endswith('R') == ceil)]
+    ims = {}
+    def shoot(rc, R, spp, seed, kind='DIFFUSE'):
+        im = ims.get(R) or ims.setdefault(R, bpy.data.images.new(f'T{R}', R, R, alpha=True, float_buffer=True, is_data=True)); im.pixels.foreach_set(np.zeros(R * R * 4, np.float32)); cy.samples, cy.seed = spp, seed
+        for o, m, t in tgt: t.image = im; m.node_tree.nodes.active = t
+        for o in rc:
+            bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; o.data.uv_layers.active = o.data.uv_layers['UV1']
+            if kind == 'AO': bpy.ops.object.bake(type='AO', use_clear=False, margin=0, uv_layer='UV1')
+            else: bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, use_clear=False, margin=0, uv_layer='UV1')
+        b = np.empty(R * R * 4, np.float32); im.pixels.foreach_get(b); return b.reshape(R, R, 4)
+    def accumulate(a, k, rc, spp, kind='DIFFUSE', ch=3):
+        R = size[a]; f = path(a, k); n0 = have(a, k)
+        if n0 >= spp: return np.load(f)['img']
+        acc = np.load(f)['img'] * n0 if n0 else np.zeros((R, R, ch), np.float32); step = max(8, min(spp, int(PASS_TEXSAMPLES / pj['stats'][a]['texels']) // 8 * 8))
+        while n0 < spp:
+            n = min(step, spp - n0)
+            with Lock(): t = time.time(); b = shoot(rc, R, n, n0 + 1, kind); dt = time.time() - t
+            acc += b[..., :ch] * n; n0 += n; T[f'{a}_{k}'] = round((T.get(f'{a}_{k}', 0) if n0 > n else 0) + dt, 1)
+            np.savez(f + '.tmp.npz', img=(acc / n0).astype(np.float32), spp=n0, stamp=stamp); os.replace(f + '.tmp.npz', f); json.dump(T, open(TF, 'w'))
+        log(f'{a}_{k}: {n0} spp, {T[f"{a}_{k}"]:.0f}s, mean {acc[..., :3].mean() / n0:.4f}'); return acc / n0
+    # ---- masks
+    good, goodh, px = {}, {}, np.load(OUT + '/probes.npz')
+    for a in ATL:
+        lights('valid'); glowing(0); show(a, 'valid'); s.world.light_settings.distance = .1; v = accumulate(a, 'valid', recv(a), 8, 'AO', 4); good[a] = (v[..., 3] > .5) & (v[..., 0] > .12); R = size[a]; goodh[a] = good[a].reshape(R // 2, 2, R // 2, 2).any((1, 3))
+    def half(v, a): R = size[a]; w = good[a][..., None].astype(np.float32); q = (v * w).reshape(R // 2, 2, R // 2, 2, 3).sum((1, 3)) / np.maximum(w.reshape(R // 2, 2, R // 2, 2, 1).sum((1, 3)), 1); return q
+    def smooth(q, ok, a):
+        """half-resolution light for the glow: inpaint, denoise, flat probe patches"""
+        r = fill(q, ok); r = np.maximum(denoise(r), 0); r = fill(r, ok)
+        for x, y in px[a + '_px'] if a + '_px' in px else []: p = q[y // 2:y // 2 + 4, x // 2:x // 2 + 4]; r[y // 2:y // 2 + 4, x // 2:x // 2 + 4] = p.mean((0, 1))
+        return r
+    def setlit(a, v): h = v.shape[0]; b = np.ones((h, h, 4), np.float32); b[..., :3] = v; lit[a].pixels.foreach_set(b.ravel()); lit[a].update()
+    for l in jobs:
+        AT = [a for a in ATL if a in PLAN[l]]; E, D = {}, {}
+        for a in ATL: setlit(a, np.zeros((size[a] // 2, size[a] // 2, 3), np.float32))
+        if l == 'furnao': furnao(bpy, O, accumulate, recv, show, lights, glowing); continue
+        for a in AT:
+            lights(l); glowing(0); show(a, l); d = accumulate(a, f'{l}_dir', recv(a, False) if l == 'open' else recv(a), PLAN[l][a][0]); D[a] = smooth(half(d, a), goodh[a], a); E[a] = D[a]; del d
+        if l == 'open':   # the hidden ceilings: soft occlusion within 3 ft, scaled in encode()
+            for a in AT:
+                if recv(a, True): show(a, 'ao'); glowing(0); s.world.light_settings.distance = 3; accumulate(a, 'open_ceil', recv(a, True), 16, 'AO')
+        if all(have(a, f'{l}_ind') >= PLAN[l][a][1] for a in AT): continue
+        lights('valid'); next(n for n in s.world.node_tree.nodes if n.type == 'BACKGROUND').inputs[1].default_value = 0
+        ck = f'{RAW}/lit_{l}.npz'; k0 = 0
+        if os.path.exists(ck):
+            z = np.load(ck)
+            if str(z['stamp']) == stamp: k0 = int(z['k']); E = {a: z[a] for a in AT}
+        for a in AT: setlit(a, E[a])
+        N = 2 if l == 'open' else ROUNDS
+        for k in range(k0, N):
             with Lock():
-                t = time.time(); im.pixels.foreach_set(np.zeros(R * R * 4, np.float32))
-                for o in recv:
-                    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
-                    if l == 'valid': bpy.ops.object.bake(type='AO', use_clear=False, margin=0, uv_layer='UV1')
-                    else: bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'} if l != 'furnao' else {'DIRECT'}, use_clear=False, margin=0, uv_layer='UV1')
-                b = np.empty(R * R * 4, np.float32); im.pixels.foreach_get(b); dt = time.time() - t
-            b = b.reshape(R, R, 4); acc = acc + b[..., :acc.shape[2]] * n; have += n; T[f'{a}_{l}'] = [spp, round((T.get(f'{a}_{l}', [0, 0])[1] if have > n else 0) + dt, 1)]
-            np.savez(f + '.tmp.npz', img=(acc / have).astype(np.float32), spp=have, stamp=stamp); os.replace(f + '.tmp.npz', f); json.dump(T, open(OUT + '/times.json', 'w'))
-            log(f'{a}_{l}: {have}/{spp} spp, {dt:.0f}s, mean {b[..., :3].mean():.3f}')
-        for o, ms in swapped: [o.data.materials.__setitem__(i, m) for i, m in enumerate(ms)]
-        bpy.data.images.remove(im)
+                t = time.time(); ch = []
+                for a in AT:
+                    amb_ = float(E['ext'][goodh['ext']].mean()) * .5 if 'ext' in E else 0; show(a, l); glowing(1, amb_); b = shoot(recv(a, False) if l == 'open' else recv(a), size[a] // 2, 16, 1000 + k); ok = goodh[a] & (b[..., 3] > .5)
+                    n = D[a] + smooth(b[..., :3], ok, a); ch.append(float(np.abs(n - E[a])[ok].mean() / max(E[a][ok].mean(), 1e-9))); E[a] = n; setlit(a, n)
+                dt = time.time() - t
+            T[f'{l}_rounds'] = round((T.get(f'{l}_rounds', 0) if k else 0) + dt, 1); json.dump(T, open(TF, 'w')); np.savez(ck + '.tmp.npz', stamp=stamp, k=k + 1, **E); os.replace(ck + '.tmp.npz', ck)
+            log(f'{l}: round {k + 1}/{N}, {dt:.0f}s, change ' + ' '.join(f'{a} {c * 100:.1f}%' for a, c in zip(AT, ch)))
+        for a in AT: show(a, l); glowing(1, float(E['ext'][goodh['ext']].mean()) * .5 if 'ext' in E else 0); accumulate(a, f'{l}_ind', recv(a, False) if l == 'open' else recv(a), PLAN[l][a][1])
     Lock.release()
+def furnao(bpy, O, accumulate, recv, show, lights, glowing):
+    """shade that the furniture alone casts on the shell from a uniform white surround, fading out between 1.5 and 5 ft"""
+    black = bpy.data.materials.new('furn_ao'); black.use_nodes = True; nt = black.node_tree; nt.nodes.clear(); lp, mr, tr, df, mx, ou = [nt.nodes.new('ShaderNode' + x) for x in ('LightPath', 'MapRange', 'BsdfTransparent', 'BsdfDiffuse', 'MixShader', 'OutputMaterial')]
+    df.inputs[0].default_value = (0, 0, 0, 1); mr.inputs[1].default_value, mr.inputs[2].default_value = 1.5, 5; L = nt.links.new; L(lp.outputs['Ray Length'], mr.inputs[0]); L(mr.outputs[0], mx.inputs[0]); L(df.outputs[0], mx.inputs[1]); L(tr.outputs[0], mx.inputs[2]); L(mx.outputs[0], ou.inputs[0])
+    show('fix', 'furnao'); lights('furnao'); glowing(0); keep = []
+    for n, o in O.items():
+        if 'furn' not in n: o.visible_diffuse = o.visible_shadow = False
+        else:
+            keep.append((o, list(o.data.materials)))
+            for i in range(len(o.data.materials)): o.data.materials[i] = black
+    accumulate('int', 'furnao_dir', recv('int'), PLAN['furnao']['int'][0])
+    for o, ms in keep:
+        for i, m in enumerate(ms): o.data.materials[i] = m
 
 # ------------------------------------------------------------------ encode
 def fill(img, ok, it=None):
@@ -457,14 +525,14 @@ def denoise(v, mb=700):
     assert out.max() > 0 or v.max() == 0, 'denoiser returned nothing'; return out
 def encode():
     from PIL import Image; import cv2
-    pj = json.load(open(OUT + '/prep.json')); size = pj['size']; pr = np.load(OUT + '/probes.npz'); man = dict(encoding='irradiance = pow(texel, 3.0) * range; linear data, no sRGB', units='true irradiance E: outgoing radiance = albedo / PI * E (three.js lightMap intensity 1)',
-        flipY=False, uv='TEXCOORD_1', mips='LOD 0 to 2 only (4 px chart padding; 8 px probe patches)', layers=dict(sky='blue sky only', day='sun az 150 el 52', gold='sun az 247 el 17', lamp='all ceiling and table lamps', furnao='MULTIPLIER (0..1) for the int atlas, apply only while furniture is shown'), atlases={})
+    pj = json.load(open(OUT + '/prep.json')); size = pj['size']; pr = np.load(OUT + '/probes.npz'); man = dict(encoding='irradiance = pow(texel.rgb * texel.a, 3.0) * range; linear data, no sRGB, alpha is not premultiplied', units='true irradiance E: outgoing radiance = albedo / PI * E (three.js lightMap intensity 1)',
+        flipY=False, uv='TEXCOORD_1', mips='LOD 0 to 2 only (4 px chart padding; 8 px probe patches)', layers=dict(sky='blue sky only', day='sun az 150 el 52', gold='sun az 247 el 17', lamp='all ceiling and table lamps', open='roof and ceilings away, uniform white sky (radiance 1), 3 bounces: dollhouse and plan light, or a few percent as fill; int and fix only; ceilings hold soft occlusion', furnao='MULTIPLIER (0..1) for the int atlas, apply only while furniture is shown'), atlases={})
     def save(name, v):
-        """v: bottom-up linear image; writes the full and _s webp and returns the range"""
-        r = float(np.percentile(v.max(-1)[v.max(-1) > 0], 99.9)) if v.max() > 0 else 1.; r = max(r, 1e-4); rng = np.random.default_rng(0)
+        """v: bottom-up linear image. RGB = cbrt(E / range) / A, where A (lossless alpha) is a smooth local maximum: dim rooms keep the top codes of RGB, so neither 8 bits nor the lossy step can mottle them"""
+        r = float(np.percentile(v.max(-1)[v.max(-1) > 0], 99.9)) if v.max() > 0 else 1.; r = max(r, 1e-4)
         for suf, im in (('', v), ('_s', cv2.resize(v, (v.shape[1] // 2, v.shape[0] // 2), interpolation=cv2.INTER_AREA))):
-            e = np.clip(im / r, 0, 1) ** (1 / 3) * 255; e = np.clip(e + rng.random(e.shape[:2])[..., None] - .5, 0, 255)
-            Image.fromarray(np.round(e[::-1]).astype(np.uint8)).save(f'{LM}/{name}{suf}.webp', quality=93, method=6)
+            c = np.clip(im / r, 0, 1) ** (1 / 3); k = 25 if not suf else 13; al = cv2.blur(cv2.dilate(c.max(-1), np.ones((k, k), np.uint8)), (k, k)); al = np.maximum(al, c.max(-1)); al = np.clip(np.ceil(al * 255 / 6) * 6, 12, 255).astype(np.uint8)
+            e = np.clip(c / (al[..., None] / 255), 0, 1) * 255; Image.fromarray(np.dstack([np.round(e).astype(np.uint8), al])[::-1]).save(f'{LM}/{name}{suf}.webp', quality=95, method=5, exact=True)
         return r
     for a in pj['stats']:
         R = size[a]; vf = f'{RAW}/{a}_valid.npz'
@@ -475,22 +543,30 @@ def encode():
         sam = good.copy(); good &= ~pm; layers = {}; nb = narrow(a, R, good, .5 if a != 'ext' else 1.2)
         g = (np.stack(np.meshgrid(np.arange(8), np.arange(8)), -1) - 1) / 5; dirs = oct_dec(np.clip(g, 0, 1))
         basis = lambda n: np.concatenate([np.maximum(n, 0) ** 2, np.maximum(-n, 0) ** 2], -1)
-        for l in SPP[a]:
-            f = f'{RAW}/{a}_{l}.npz'
-            if not os.path.exists(f): continue
-            z = np.load(f)
-            if str(z['stamp']) != pj['stamp']: print('stale, skipped:', a, l); continue
-            v = np.maximum(np.nan_to_num(z['img']), 0) * (math.pi if l != 'furnao' else 1); t = time.time(); pv = []
+        def coarse(g, ok):
+            """soft light on wide charts: denoised at half resolution, brought back up"""
+            q = g * ok[..., None]; n = ok.reshape(R // 2, 2, R // 2, 2).sum((1, 3)).astype(np.float32); q = q.reshape(R // 2, 2, R // 2, 2, 3).sum((1, 3)) / np.maximum(n, 1)[..., None]
+            q = fill(np.maximum(denoise(fill(q, n > 0)), 0), n > 0); return cv2.resize(q, (R, R), interpolation=cv2.INTER_LINEAR)
+        for l, plan in PLAN.items():
+            if a not in plan: continue
+            def load(k):
+                f = f'{RAW}/{a}_{l}_{k}.npz'
+                if not os.path.exists(f): return None
+                z = np.load(f)
+                if str(z['stamp']) != pj['stamp']: print('stale, skipped:', a, l, k); return None
+                return np.maximum(np.nan_to_num(z['img']), 0) * (math.pi if l != 'furnao' else 1)
+            t = time.time(); d, g = load('dir'), load('ind') if plan[a][1] else None
+            if d is None or (plan[a][1] and g is None): continue
+            if l == 'open' and load('ceil') is not None: ao = load('ceil') / math.pi; c = ao.max(-1) > 0; k = float(np.median((d + g).mean(-1)[good & ~c])) * .8; d[c] = ao[c] * k; g[c] = 0
+            raw = d + g if g is not None else np.minimum(d, 1); pv = []
             for (x, y), n in zip(px, N if len(px) else []):   # ambient cube fit per probe patch
-                e = v[y:y + 8, x:x + 8].reshape(-1, 3); ok = sam[y:y + 8, x:x + 8].ravel()
+                e = raw[y:y + 8, x:x + 8].reshape(-1, 3); ok = sam[y:y + 8, x:x + 8].ravel()
                 if ok.sum() < 6: ok = np.ones(64, bool)
-                e = e[ok]; m = e.mean(0); hi = np.percentile(e, 95, axis=0) + 1e-6; e = np.minimum(e, hi); m = e.mean(0); X = basis(n[ok]); lam = 1.5
+                e = e[ok]; m = e.mean(0); X = basis(n[ok]); lam = 1.5
                 c = np.linalg.solve(X.T @ X + lam * np.eye(6), X.T @ (e - m)) + m; pv.append(np.maximum(basis(dirs) @ c, m * .05))
-            good_l = good
+            sun = l in ('day', 'gold'); v = np.maximum(denoise(fill(d, good)), 0); v = fill(v, good | (apply_narrow(nb, d, v, 3) if nb and not sun else False))
+            if g is not None: h = coarse(g, good); v += fill(h, good | (apply_narrow(nb, g, h, 4) if nb else False))
             if l == 'furnao': v = np.minimum(v, 1)
-            raw = v; v = fill(v, good_l)
-            v = denoise(v)
-            v = np.maximum(v, 0); v = fill(v, good_l | (apply_narrow(nb, raw, v, 4 if DRAFT else 2) if nb else False))
             for (x, y), p in zip(px, pv): v[y:y + 8, x:x + 8] = p
             if l == 'furnao': v = np.repeat(v.mean(-1, keepdims=True), 3, -1)
             np.save(f'{RAW}/{a}_{l}.final.npy', v.astype(np.float16)); r = save(f'{a}_{l}', v)
@@ -502,8 +578,8 @@ def encode():
 def report():
     pj = json.load(open(OUT + '/prep.json')); T = json.load(open(OUT + '/times.json')) if os.path.exists(OUT + '/times.json') else {}
     for a, s in pj['stats'].items(): print(f"{a}: {s['size']} px, {s['charts']} charts, {s['covered'] * 100:.0f}% covered, {s['probes']} probe patches, texels per ft {s['texels_per_ft']}")
-    print('bake seconds:', {k: v[1] for k, v in T.items()}, 'total', round(sum(v[1] for v in T.values())))
-    man = json.load(open(LM + '/manifest.json')); miss = [f'{a}_{l}' for a in pj['stats'] for l in SPP[a] if l not in man['atlases'].get(a, {}).get('layers', {})]
+    print('bake seconds:', T, 'total', round(sum(T.values())))
+    man = json.load(open(LM + '/manifest.json')); miss = [f'{a}_{l}' for a in pj['stats'] for l in PLAN if a in PLAN[l] and l not in man['atlases'].get(a, {}).get('layers', {})]
     if miss: print('WARNING, layers missing:', miss)
     sz = lambda p: sum(os.path.getsize(f) for f in glob.glob(p)) / 1e6; s = sz(LM + '/*_s.webp'); print(f"lightmaps: {sz(LM + '/*.webp') - s:.2f} MB desktop, {s:.2f} MB phone (_s)")
     g = LM + '/../house.glb'; print(f'house.glb {os.path.getsize(g) / 1e6:.2f} MB')
@@ -513,19 +589,19 @@ def verify():
     import build as B; K = B.K; l = arg('light', 'sky'); man = json.load(open(LM + '/manifest.json')); W, Hh = 480, 320; res = []
     for mode in ('lm', 'cycles'):
         bpy.ops.wm.open_mainfile(filepath=OUT + ('/bake.blend')); s = bpy.context.scene; O = bpy.data.objects; lights(l)
-        for n in ('A_furn', 'O_furn'):
-            if n in O: O[n].hide_render = True
+        for o in O:
+            if 'furn' in o.name: o.hide_render = True
         if mode == 'lm':
-            for n, a in (('A_int', 'int'), ('A_fix', 'fix'), ('A_ext', 'ext')):
+            for n, a in [(o.name, a) for o in O for a in ('int', 'fix', 'ext') if o.type == 'MESH' and o.name[:2] in ('A_', 'O_') and a in o.name]:
                 if n not in O or l not in man['atlases'].get(a, {}).get('layers', {}): continue
-                L = man['atlases'][a]['layers'][l]; im = bpy.data.images.load(os.path.join(LM, L['file'])); im.colorspace_settings.name = 'Non-Color'
+                L = man['atlases'][a]['layers'][l]; im = bpy.data.images.load(os.path.join(LM, L['file'])); im.colorspace_settings.name = 'Non-Color'; im.alpha_mode = 'CHANNEL_PACKED'
                 for i, m in enumerate(O[n].data.materials):
                     m = m.copy(); O[n].data.materials[i] = m; nt = m.node_tree; dif = next((x for x in nt.nodes if x.type == 'BSDF_DIFFUSE'), None); col = tuple(dif.inputs[0].default_value) if dif else (.5, .5, .5, 1); nt.nodes.clear(); N = nt.nodes.new; ln = nt.links.new
                     u, t, p, e, o = N('ShaderNodeUVMap'), N('ShaderNodeTexImage'), N('ShaderNodeVectorMath'), N('ShaderNodeEmission'), N('ShaderNodeOutputMaterial'); u.uv_map = 'UV1'; t.image = im; p2, p3 = N('ShaderNodeVectorMath'), N('ShaderNodeVectorMath')
-                    p.operation = p2.operation = p3.operation = 'MULTIPLY'; k = L['range'] / math.pi; p3.inputs[1].default_value = [c * k for c in col[:3]]; ln(u.outputs[0], t.inputs[0]); ln(t.outputs[0], p.inputs[0]); ln(t.outputs[0], p.inputs[1]); ln(p.outputs[0], p2.inputs[0]); ln(t.outputs[0], p2.inputs[1]); ln(p2.outputs[0], p3.inputs[0]); ln(p3.outputs[0], e.inputs[0]); ln(e.outputs[0], o.inputs[0])
+                    p.operation = p2.operation = p3.operation = 'MULTIPLY'; k = L['range'] / math.pi; p3.inputs[1].default_value = [c * k for c in col[:3]]; pa = N('ShaderNodeVectorMath'); pa.operation = 'MULTIPLY'; ln(u.outputs[0], t.inputs[0]); ln(t.outputs[0], pa.inputs[0]); ln(t.outputs[1], pa.inputs[1]); ln(pa.outputs[0], p.inputs[0]); ln(pa.outputs[0], p.inputs[1]); ln(p.outputs[0], p2.inputs[0]); ln(pa.outputs[0], p2.inputs[1]); ln(p2.outputs[0], p3.inputs[0]); ln(p3.outputs[0], e.inputs[0]); ln(e.outputs[0], o.inputs[0])
         e, t = [Vector([float(v) for v in arg(k).split(',')]) for k in ('eye', 'at')]; c = bpy.data.cameras.new('C'); c.angle = math.radians(float(arg('fov', '75'))); c.clip_start = .1; c.clip_end = 2000
         o = bpy.data.objects.new('C', c); o.location = e; o.rotation_euler = (t - e).to_track_quat('-Z', 'Y').to_euler(); s.collection.objects.link(o); s.camera = o; s.render.resolution_x, s.render.resolution_y = W, Hh
-        s.render.engine = 'CYCLES'; s.cycles.samples = 8 if mode == 'lm' else 64; s.cycles.max_bounces = 1 if mode == 'lm' else 8; s.cycles.transparent_max_bounces = 16; s.cycles.use_denoising = mode != 'lm'; s.view_settings.view_transform = 'Raw'
+        s.render.engine = 'CYCLES'; s.cycles.samples = 16 if mode == 'lm' else 256; s.cycles.max_bounces = 0 if mode == 'lm' else 10; s.cycles.diffuse_bounces = 10; s.cycles.transparent_max_bounces = 16; s.cycles.use_denoising = mode != 'lm'; s.view_settings.view_transform = 'Raw'
         s.render.image_settings.file_format = 'OPEN_EXR'; s.render.filepath = f'{OUT}/v_{mode}.exr'
         with Lock(): bpy.ops.render.render(write_still=True)
         im = bpy.data.images.load(s.render.filepath); b = np.empty(W * Hh * 4, np.float32); im.pixels.foreach_get(b); res.append(b.reshape(Hh, W, 4)[::-1, :, :3])

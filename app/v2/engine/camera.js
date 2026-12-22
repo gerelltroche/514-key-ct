@@ -14,15 +14,17 @@ export class Rig {
   clampGoal() { const g = this.g; g.ph = clamp(g.ph, .04, 1.545); g.r = clamp(g.r, 5, 330); g.t.x = clamp(g.t.x, -30, 90); g.t.z = clamp(g.t.z, -110, 60); g.t.y = clamp(g.t.y, -1, 24); this.wg.pitch = clamp(this.wg.pitch, -1.3, 1.3); this.wg.p.x = clamp(this.wg.p.x, -14, 74); this.wg.p.z = clamp(this.wg.p.z, -88, 48); }
   /** Orbit or plan target. o: {t, r, th, ph}. */
   to(o, sec = 1.5) { const same = this.mode !== 'walk' && !this.fly && this.mode === (o.mode || this.mode); const from = same ? { ...this.c, t: this.c.t.clone() } : null, pose = this.now(); if (o.mode) this.mode = o.mode; const g = this.g; if (o.t) g.t.copy(o.t); if (o.r) g.r = o.r; if (o.ph != null) g.ph = o.ph; if (o.th != null) g.th = this.c.th + short(o.th - this.c.th); this.clampGoal(); this.snapState();
-    if (sec && !this.reduced) this.fly = from ? { from, k: 0, d: sec, kind: 'orbit' } : { pose, k: 0, d: sec, kind: 'pose' }; else this.fly = null; this.E.touch(); }
-  walkTo(p, yaw, pitch = 0, sec = 1.8) { const pose = this.now(), was = this.mode; this.mode = 'walk'; this.wg.p.copy(p); this.wg.yaw = was === 'walk' ? this.wc.yaw + short(yaw - this.wc.yaw) : yaw; this.wg.pitch = pitch; this.clampGoal(); this.snapState(); this.glide = null; const far = pose.p.distanceTo(p); this.fly = sec && !this.reduced && far + Math.abs(short(yaw - this.wc.yaw)) > .01 ? { pose, k: 0, d: clamp(sec * (.55 + far / 60), .7, 2.6), kind: 'pose' } : null; this.E.touch(); }
+    if (sec && !this.reduced) this.fly = from ? { from, k: 0, d: sec, kind: 'orbit' } : { pose, k: 0, d: sec, kind: 'pose' }; else this.jump(); this.E.touch(); }
+  /** Arrive now: no flight, no damping, and the exposure is measured on the next frame instead of eased. */
+  jump() { this.fly = null; this.glide = null; this.vel.set(0, 0, 0); this.snapState(); this.put(this.goal()); this.E.cutExposure = true; }
+  walkTo(p, yaw, pitch = 0, sec = 1.8) { const pose = this.now(), was = this.mode; this.mode = 'walk'; this.wg.p.copy(p); this.wg.yaw = was === 'walk' ? this.wc.yaw + short(yaw - this.wc.yaw) : yaw; this.wg.pitch = pitch; this.clampGoal(); this.snapState(); this.glide = null; const far = pose.p.distanceTo(p); this.fly = sec && !this.reduced && far + Math.abs(short(yaw - this.wc.yaw)) > .01 ? { pose, k: 0, d: clamp(sec * (.55 + far / 60), .7, 2.6), kind: 'pose' } : null; if (!this.fly) this.jump(); this.E.touch(); }
   snapState() { this.c.t.copy(this.g.t); this.c.r = this.g.r; this.c.th = this.g.th; this.c.ph = this.g.ph; this.wc.p.copy(this.wg.p); this.wc.yaw = this.wg.yaw; this.wc.pitch = this.wg.pitch; }
   now() { return { p: this.cam.position.clone(), q: this.cam.quaternion.clone(), fov: this.cam.fov }; }
-  setMode(m, sec = 1.4) { if (m === this.mode) return; const pose = this.now(); this.mode = m; this.snapState(); this.glide = null; this.fly = sec && !this.reduced ? { pose, k: 0, d: sec, kind: 'pose' } : null; this.E.touch(); }
+  setMode(m, sec = 1.4) { if (m === this.mode) return; const pose = this.now(); this.mode = m; this.snapState(); this.glide = null; this.fly = sec && !this.reduced ? { pose, k: 0, d: sec, kind: 'pose' } : null; if (!this.fly) this.jump(); this.E.touch(); }
   step(dt) {
     let moving = false; const cam = this.cam, E = this.E; const k = 1 - Math.exp(-dt / .11);
-    if (this.mode === 'walk') { if (this.move(dt)) moving = true; }
-    if (this.fly) { const f = this.fly; f.k = Math.min(1, f.k + Math.min(dt, .05) / f.d); const t = ease(f.k); moving = true; let P;
+    if (this.mode === 'walk') { if (this.move(Math.min(dt, .12))) moving = true; }
+    if (this.fly) { const f = this.fly; f.k = Math.min(1, f.k + Math.min(dt, .4) / f.d); const t = ease(f.k); moving = true; let P;
       if (f.kind === 'orbit') { const g = this.g, a = f.from; P = this.poseOf(this.mode, { t: a.t.clone().lerp(g.t, t), r: Math.exp(lerp(Math.log(a.r), Math.log(g.r), t)), th: lerp(a.th, g.th, t), ph: lerp(a.ph, g.ph, t) }); }
       else { const b = this.goal(), a = f.pose; P = { p: a.p.clone().lerp(b.p, t), q: a.q.clone().slerp(b.q, t), fov: lerp(a.fov, b.fov, t) }; if (Math.abs(a.fov - b.fov) > 20) P.p.copy(b.p).lerp(a.p, Math.pow(1 - t, 1.15)); }
       this.put(P); if (f.k >= 1) this.fly = null; return moving; }

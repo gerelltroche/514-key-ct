@@ -13,7 +13,7 @@ import * as More from './more.js';
 
 const now = new Date();
 const st = { mode: 'outside', tab: 'look', sub: { look: 'rooms', check: 'list', try: 'fit', systems: 'walls', own: 'emergency' }, stack: [], room: null, roof: true, cut: null, furn: true, xray: false, sys: [], heat: false,
-  light: { preset: 'day', lamps: 0 }, sun: null, lastSun: { month: now.getMonth() + 1, day: now.getDate(), hour: 17 }, sunInfo: null, finishes: { ...store.d.finishes }, fin: 'floor', finRoom: 'family', fitRoom: 'family', box: null, measures: [], q: '', quality: 'auto', theme: 'auto', sel: null };
+  light: { preset: 'day', lamps: .5 }, sun: null, lastSun: { month: now.getMonth() + 1, day: now.getDate(), hour: 17 }, sunInfo: null, finishes: { ...store.d.finishes }, fin: 'floor', finRoom: 'family', fitRoom: 'family', box: null, measures: [], q: '', quality: 'auto', theme: 'auto', sel: null };
 const app = { st, store };
 const TABS = [['look', 'Look'], ['check', 'Weak spots'], ['try', 'Try'], ['systems', 'Systems'], ['own', 'Owning']];
 const SUBS = { look: [['rooms', 'Rooms', Look.rooms], ['light', 'Light', Look.light], ['sun', 'Sun', Look.sun], ['show', 'Show', Look.show]], check: [['list', 'Weak spots', Check.list]],
@@ -154,7 +154,7 @@ const acts = {
   roominfo(id) { open('room', id); },
   fitroom(id) { clearStack(); st.fitRoom = id; st.tab = 'try'; st.sub.try = 'fit'; viewRoom(id); tools(); render(); },
   finroom(id) { clearStack(); st.finRoom = id; st.fin = 'floor'; st.tab = 'try'; st.sub.try = 'finishes'; tools(); render(); showFinish(); },
-  light(p) { st.light = { preset: p, lamps: { day: 0, gold: .35, night: 1, overcast: .2 }[p] }; setLight(); render(); },
+  light(p) { st.light = { preset: p, lamps: { day: .5, gold: .35, night: 1, overcast: .2 }[p] }; setLight(); render(); },
   cyclelight() { acts.light($('#lightbtn').dataset.next); toast(LIGHTS[st.light.preset], 1400); },
   sunon() { if (st.sun) setLight(); else { st.sun = { ...st.lastSun }; setSun(); } render(); },
   sunat(k) { const [month, day, hour] = k.split(',').map(Number); st.sun = { month, day, hour }; setSun(); render(); },

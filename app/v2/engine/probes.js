@@ -38,14 +38,16 @@ export class Probes {
     for (const r of H.rooms) if (!this.byRoom[r[0]]) add(r[0], [r[0]]);
     this.lanai = { id: 'lanai', rooms: [], min: new V3(-3, -.4, -76), max: new V3(48, 9.5, -46.5), pos: W(30, 57, 4.5), rt: null, epoch: -1, users: [], out: true };
   }
+  /** Best picture available now: the room's own, else the big room's (never the sky indoors once anything is captured). */
+  texFor(p) { const g = this.list.great; return p && p.rt ? p.rt.texture : p && !p.out && g && g.rt ? g.rt.texture : this.sky.texture; }
   /** Re-capture everything; the nearest rooms go first. */
   dirty() { this.epoch++; this.job = null; }
-  next(cam, wide) { let best = null, bd = 1e9; for (const p of [...Object.values(this.list), this.lanai]) { if (p.epoch === this.epoch || !p.users.length) continue; const inB = cam.x > p.min.x - 1 && cam.x < p.max.x + 1 && cam.z > p.min.z - 1 && cam.z < p.max.z + 1; const d = inB ? 0 : cam.distanceTo(p.pos); if (!wide && d > 32) continue; if (d < bd) { bd = d; best = p; } } return best; }
+  next(cam, wide) { let best = null, bd = 1e9; for (const p of [...Object.values(this.list), this.lanai]) { if (p.epoch === this.epoch || !p.users.length) continue; const inB = cam.x > p.min.x - 1 && cam.x < p.max.x + 1 && cam.z > p.min.z - 1 && cam.z < p.max.z + 1; const d = inB ? 0 : cam.distanceTo(p.pos); if (p.id === 'great' && !p.rt) return p; if (!wide && d > 32) continue; if (d < bd) { bd = d; best = p; } } return best; }
   /** One unit of work; returns true while there is more. */
   step(cam, wide) {
     if (!this.job) { const p = this.next(cam, wide); if (!p) return false; this.job = { p, i: 0, epoch: this.epoch }; }
     const j = this.job, E = this.E; if (j.i < 6) { E.withCaptureState(() => this.pf.capture(E.scene, j.p.pos, j.i)); j.i++; return true; }
     if (!j.p.rt) { j.p.rt = this.pf.target(); j.fresh = true; } this.pf.filter(j.p.rt, j.i - 6); j.i++;
-    if (j.i > 6 + this.pf.maxLod) { j.p.epoch = j.epoch; if (j.p.users[0] && j.p.users[0].envMap !== j.p.rt.texture) for (const m of j.p.users) m.envMap = j.p.rt.texture; this.job = null; } return true; }
+    if (j.i > 6 + this.pf.maxLod) { j.p.epoch = j.epoch; if (j.p.users[0] && j.p.users[0].envMap !== j.p.rt.texture) for (const m of j.p.users) m.envMap = j.p.rt.texture; if (j.p.id === 'great') for (const q of Object.values(this.list)) if (!q.rt) for (const m of q.users) m.envMap = j.p.rt.texture; this.job = null; } return true; }
   captureSky() { this.pf.ggx.uniforms.lim.value = this.pf.cos.uniforms.lim.value = 900; const E = this.E, s = E.sky, u = s.u, d = u.uDisc.value; u.uDisc.value = 0; u.uEnv.value = d * (E.envSun || 0); s.scene.add(s.mesh); for (let i = 0; i < 6; i++) this.pf.capture(s.scene, new V3(), i); for (let l = 0; l <= this.pf.maxLod; l++) this.pf.filter(this.sky, l); E.scene.add(s.mesh); u.uDisc.value = d; u.uEnv.value = 0; this.job = null; this.pf.ggx.uniforms.lim.value = this.pf.cos.uniforms.lim.value = 60; }
 }

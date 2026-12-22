@@ -7,7 +7,7 @@ v1 (`app/index.html`) stays as it is. v2 lives at `app/v2/` and reads the same f
     parts/*.py --build.py--> Blender scene --bake.py--> GLB + lightmap layers --> app/v2 (three.js, no build step)
 - Python `bpy` 5.x is installed. `python3 tools/v2/build.py --parts x` builds; `tools/v2/shot.sh out.png --eye X,Y,h --at X,Y,h --parts x,shell --light day` renders.
 - Box has 2 cores and 7 GB. Use shot.sh (it queues). Keep previews at or under 960x600 and 24 spp. Give the call a long timeout (600000 ms).
-- Put scratch images in /tmp/claude-0/s/658635778087/scratchpad/<your-part>/. LOOK at your renders with Read, compare them with the photo, and iterate.
+- Put scratch images in a scratch folder outside the repo. LOOK at your renders with Read, compare them with the photo, and iterate.
 
 ## Coordinates
 Feet. x = X = north, y = Y = west toward the pool, z = height above finished floor. Front door faces -y. Same numbers as `app/data.js` (rooms, cuts, segs, envelope). Outside grade is about z = -0.4; lanai and pool deck about -0.1 to 0.

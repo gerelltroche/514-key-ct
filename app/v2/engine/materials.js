@@ -41,8 +41,27 @@ float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return m
 			#endif
 			lmOcc = clamp( dot( lightMapIrradiance, vec3( .3, .5, .2 ) ) / ( eN * envMapIntensity + 1e-4 ) * 1.25, 0., 1. ); lmOcc = mix( mix( 1., lmOcc, .35 ), lmOcc, smoothstep( .05, .5, material.roughness ) );
 		#endif
+		#ifdef LEAF
+			lightMapIrradiance *= vec3( 1.25, 1.18, .8 );
+		#endif
 		irradiance += lightMapIrradiance;`);
-  C.lights_fragment_maps = 'float lmOcc = 1.;\n' + C.lights_fragment_maps.replace('radiance += iblRadiance;', 'radiance += iblRadiance * lmOcc;');
+  C.lights_fragment_maps = 'float lmOcc = 1.;\n' + C.lights_fragment_maps.replace('radiance += iblRadiance;', 'radiance += iblRadiance * lmOcc;') + `
+#if defined( LEAF ) && ! defined( USE_LIGHTMAP ) && defined( ENVMAP_TYPE_PMREM )
+	irradiance += envDiff( - normal ) * envMapIntensity * vec3( .55, .58, .2 );
+#endif`;
+  // One material draws every untextured part: its colour, roughness and metalness come from the batch's per-part colour.
+  C.color_fragment = `#ifdef PLAIN
+	diffuseColor.rgb *= vColor.rgb; float plA = vColor.a + .004;
+	#ifdef LEAF
+		diffuseColor.rgb *= vec3( 1.32, 1.06, .72 );
+	#endif
+#else
+` + C.color_fragment + '\n#endif';
+  C.roughnessmap_fragment += '\n#ifdef PLAIN\n	roughnessFactor = floor( plA ) * .01;\n#endif'; C.metalnessmap_fragment += '\n#ifdef PLAIN\n	metalnessFactor = clamp( ( fract( plA ) - .004 ) * 1.031, 0., 1. );\n#endif';
+  C.normal_fragment_begin = C.normal_fragment_begin.replace('normal *= faceDirection;', `
+		#ifndef LEAF
+			normal *= faceDirection;
+		#endif`);
   rep('map_fragment', 'diffuseColor *= sampledDiffuseColor;', `
 	#ifdef MACRO
 	{ vec2 ft = vMapUv * uTile;
@@ -60,7 +79,15 @@ float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return m
 #ifdef GLASS
 	{ float fr = pow( 1. - saturate( abs( dot( normal, geometryViewDir ) ) ), 5. ); float al = diffuse.r < .2 ? .72 : uGlass; vec3 sp = totalSpecular * ( 1. + 1.2 * fr ); al = clamp( al + .55 * fr, 0., 1. ); gl_FragColor = vec4( sp + diffuse * uGlow * al * .12, al ); }
 #elif defined( FROST )
-	{ float n = dot( normal, geometryViewDir ); vec3 t = envDiff( - normal ) / PI; vec3 thru = mix( uGlow, t * .8, .25 ) * diffuse; float w = .82 + .18 * n * n; gl_FragColor = vec4( thru * w + totalSpecular, .93 ); }
+	{ vec3 wp = wPos(), V = transformDirectionByInverseViewMatrix( - geometryViewDir, viewMatrix ), N = transformNormalByInverseViewMatrix( normal, viewMatrix );
+	#if FROST == 2
+		vec3 r = vec3( sin( wp.y * 31. + sin( wp.x * 23. + wp.z * 19. ) * 2. ), sin( ( wp.x + wp.z ) * 37. + sin( wp.y * 29. ) * 2. ), sin( wp.y * 17. + wp.x * 41. ) ) * .018;
+		vec3 seen = textureLod( envMap, envMapRotation * envDir( normalize( V + r - N * dot( V, N ) * .1 ) ), ENVMAP_MAX_LOD * .56 ).rgb * envMapIntensity; gl_FragColor = vec4( ( seen * diffuse * .92 + vec3( .012 ) ) * .8 + totalSpecular, .8 );
+	#else
+		vec2 e = fract( vec2( abs( N.x ) > .6 ? wp.z : wp.x, wp.y ) * FCELL ) - .5; vec3 r = N * .35 + vec3( e.x, e.y, e.x ) * FBEND + vec3( sin( wp.y * 19. ), sin( ( wp.x + wp.z ) * 23. ), 0. ) * .06; vec3 q = normalize( V + r );
+		vec3 seen = mix( uGlow * vec3( .5, .56, .42 ), uGlow, smoothstep( -.35, .4, q.y + .25 * sin( q.x * 7. + q.z * 5. ) ) ); float edge = 1. - .32 * smoothstep( .3, .5, max( abs( e.x ), abs( e.y ) ) ) * step( .01, FBEND ); gl_FragColor = vec4( seen * diffuse * edge * ( .8 + .2 * abs( dot( normal, geometryViewDir ) ) ) + totalSpecular, .96 );
+	#endif
+	}
 #else
 	gl_FragColor = vec4( outgoingLight, diffuseColor.a );
 #endif
@@ -71,10 +98,11 @@ float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return m
 	gl_FragColor.a = 1. - pow( 1. - gl_FragColor.a, min( 5., 1. / max( .12, abs( dot( normal, geometryViewDir ) ) ) ) );
 #endif`);
   C.clipping_planes_pars_fragment += '\nuniform vec3 uCap;\n#if defined( GLASS ) || defined( FROST )\nuniform vec3 uGlow; uniform float uGlass;\n#endif\n#ifdef PLANAR\nuniform sampler2D uPlanar; uniform mat4 uPlanarM;\n#endif\n';
-  C.begin_vertex += `
+  C.project_vertex = C.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;', `
 #ifdef SWAY
-	{ vec4 wp = modelMatrix * vec4( transformed, 1. ); float a = smoothstep( 2., 16., wp.y ), t = uTime * 1.1 + wp.x * .13 + wp.z * .17; transformed += ( vec3( sin( t ), .35 * sin( t * 1.7 + 1. ), cos( t * .8 ) ) * .16 + vec3( sin( t * 3.1 + wp.y * 1.7 ), sin( t * 3.7 + wp.x * 2.3 ), 0. ) * .035 ) * a; }
-#endif`;
+	{ vec4 wp = modelMatrix * mvPosition; float a = smoothstep( 2., 16., wp.y ), t = uTime * 1.1 + wp.x * .13 + wp.z * .17; mvPosition.xyz += ( vec3( sin( t ), .35 * sin( t * 1.7 + 1. ), cos( t * .8 ) ) * .14 + vec3( sin( t * 3.1 + wp.y * 1.7 ), sin( t * 3.7 + wp.x * 2.3 ), 0. ) * .03 ) * a; }
+#endif
+mvPosition = modelViewMatrix * mvPosition;`);
   C.clipping_planes_pars_vertex += '\n#ifdef SWAY\nuniform float uTime;\n#endif\n';
 }
 
@@ -103,7 +131,7 @@ export class Materials {
 
   /** opt: atlas, probe, clip, over:{color,tex,tile,rough} */
   get(name, opt = {}) {
-    const o = opt.over, key = [name, opt.atlas || '', opt.probe ? opt.probe.id : '', opt.clip ? 1 : 0, o ? JSON.stringify(o) : ''].join('|'); let m = this.cache.get(key); if (m) return m;
+    const o = opt.over, key = [name, opt.atlas || '', opt.probe ? opt.probe.id : '', opt.clip ? 1 : 0, opt.batch ? 'b' : '', opt.rough ? 'r' : '', opt.inner ? 'i' : '', o ? JSON.stringify(o) : ''].join('|'); let m = this.cache.get(key); if (m) return m;
     const E = this.E, d0 = this.defs[name] || { color: '#b9b9b5', rough: .6 }, d = Object.assign({ tile: [1, 1] }, d0, o || {});
     if (name === 'water') return this.water(key, opt);
     const p = { name, color: d.color || '#ffffff', roughness: d.rough ?? .6, metalness: d.metal || 0 }; m = new T.MeshStandardMaterial(p); const def = m.defines; 
@@ -111,16 +139,19 @@ export class Materials {
     if (d.doubleSided || DOUBLE.test(name)) m.side = T.DoubleSide;
     const lm = opt.atlas && E.lm.tex(opt.atlas); if (lm) { m.lightMap = lm; m.lightMapIntensity = 1; }
     if (/^glass_(clear|smoke|dome)/.test(name)) { def.GLASS = 1; m.lightMap = null; m.roughness = Math.max(.02, d.rough || 0); m.transparent = true; m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.depthWrite = false; m.side = T.DoubleSide; m.userData.clear = true; }
-    else if (/^glass_(obscure|block)/.test(name)) { def.FROST = 1; m.lightMap = null; m.transparent = true; m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.depthWrite = false; m.side = T.DoubleSide; m.userData.clear = true; }
+    else if (/^glass_(obscure|block)/.test(name)) { def.FROST = opt.inner ? 2 : 1; def.FCELL = name === 'glass_block' ? '1.55' : '14.'; def.FBEND = name === 'glass_block' ? '.5' : '.12'; m.lightMap = null; m.transparent = true; m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.depthWrite = false; m.side = T.DoubleSide; m.userData.clear = true; }
     else if ((d.opacity ?? 1) < 1) { m.transparent = true; m.opacity = d.opacity; m.depthWrite = false; if (name === 'screen_mesh') { def.GRAZE = 1; m.opacity = d.opacity * .8; } }
     if (d.emissive || name === 'bulb_glow' || name === 'lamp_shade') { m.emissive.set(d.emissive || '#ffdcb0'); const lamp = /bulb|lamp|_lit/.test(name); m.userData.em = d.emissiveStrength ?? (name === 'lamp_shade' ? 1.2 : 6); m.userData.lamp = lamp; m.emissiveIntensity = lamp ? m.userData.em * E.lampLevel : m.userData.em; }
     if (/palm_frond|leaf_|^hedge/.test(name)) def.SWAY = 1;
-    m.envMap = opt.probe && opt.probe.rt ? opt.probe.rt.texture : E.probes.sky.texture; m.envMapIntensity = 1;
-    if (opt.probe) { opt.probe.users.push(m); if (!opt.probe.out) { def.BOXPROJ = 1; } }
+    m.envMap = E.probes.texFor(opt.probe); m.envMapIntensity = 1;
+    if (opt.probe) { opt.probe.users.push(m); if (!opt.probe.out && !opt.rough) { def.BOXPROJ = 1; } }
     const S = this.shared, box = opt.probe && { uBoxMin: { value: opt.probe.min }, uBoxMax: { value: opt.probe.max }, uBoxPos: { value: opt.probe.pos } };
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, S, box || {}, m.userData.macro || {}); m.userData.sh = sh; }; m.customProgramCacheKey = () => 'v2';
-    m.userData.key = key; m.userData.opt = opt; m.userData.base = name; m.userData.side0 = m.side; if (opt.clip) this.applyCut(m); this.cache.set(key, m); return m;
+    m.userData.key = key; m.userData.opt = opt; m.userData.base = name; m.userData.side0 = m.side; if (opt.clip) this.applyCut(m); this.cache.set(key, m); if (/^pool_(plaster|tile)$/.test(name)) E.water.under(m); return m;
   }
+  isDouble(name) { return DOUBLE.test(name); }
+  plain(kind, opt) { const key = ['plain', kind, opt.atlas || '', opt.probe ? opt.probe.id : '', opt.clip ? 1 : 0, opt.rough ? 1 : 0].join('|'); let m = this.cache.get(key); if (m) return m; const E = this.E; m = new T.MeshStandardMaterial({ name: 'plain', color: '#ffffff', roughness: .6 }); const def = m.defines; def.PLAIN = 1; if (kind !== 'P1') m.side = T.DoubleSide; if (kind === 'L') { def.LEAF = 1; def.SWAY = 1; } const lm = opt.atlas && E.lm.tex(opt.atlas); if (lm) m.lightMap = lm;
+    m.envMap = E.probes.texFor(opt.probe); if (opt.probe) { opt.probe.users.push(m); if (!opt.probe.out && !opt.rough) def.BOXPROJ = 1; } const S = this.shared, box = opt.probe && { uBoxMin: { value: opt.probe.min }, uBoxMax: { value: opt.probe.max }, uBoxPos: { value: opt.probe.pos } }; m.onBeforeCompile = sh => { Object.assign(sh.uniforms, S, box || {}); }; m.customProgramCacheKey = () => 'v2'; m.userData.opt = opt; m.userData.base = 'plain'; m.userData.side0 = m.side; if (opt.clip) this.applyCut(m); this.cache.set(key, m); return m; }
   water(key, opt) { const m = this.E.water.material(); m.userData.base = 'water'; this.cache.set(key, m); return m; }
   /** Section plane on every house material. */
   setCut(plane) { if (this.cut === plane) return; this.cut = plane; for (const m of this.cache.values()) if (m.userData.opt && m.userData.opt.clip) this.applyCut(m); }
