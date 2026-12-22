@@ -30,6 +30,10 @@ def roof_h(X, Y):
 def ceil_h(X, Y, ch):
     """Ceiling height at a plan point for a room whose nominal ceiling is ch: the vault follows the roof 0.9 ft below it."""
     r = roof_h(X, Y)
+    if ch > 12.4 and 20 <= X <= 39.1 and 12.4 < Y <= 46.4:
+        # Great room (kitchen, gallery, family): kitchen3.jpg and skylights.jpg show the ceiling falling toward the slider wall.
+        # Scaled from the 9.7 ft slider it meets that wall about 4.5 ft above the slider head. Slope and peak are estimates.
+        ch = min(14.0, 11.0 + 0.25 * max(0, 46.3 - Y))
     return ch if r is None else min(ch, r - 0.9)
 
 def inside(X, Y, poly=ENV):

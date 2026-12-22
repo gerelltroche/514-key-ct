@@ -1,0 +1,15 @@
+{
+ "encoding": "irradiance = pow(texel, 3.0) * range; linear data, no sRGB",
+ "units": "true irradiance E: outgoing radiance = albedo / PI * E (three.js lightMap intensity 1)",
+ "flipY": false,
+ "uv": "TEXCOORD_1",
+ "mips": "LOD 0 to 2 only (4 px chart padding; 8 px probe patches)",
+ "layers": {
+  "sky": "blue sky only",
+  "day": "sun az 150 el 52",
+  "gold": "sun az 247 el 17",
+  "lamp": "all ceiling and table lamps",
+  "furnao": "MULTIPLIER (0..1) for the int atlas, apply only while furniture is shown"
+ },
+ "atlases": {}
+}
