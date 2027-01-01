@@ -15,7 +15,10 @@ const V2 = '../v2/', EMG = id => V2 + '#i=emg:' + id, PAGE = id => V2 + '#i=page
 export const ANCHORS = { close: 'Get the keys', move: 'Moving day', lease: 'Old lease ends' };
 export const TODO = [
   ['keys', 'Before you get the keys', 'Calls and bookings that need a few days.', [
-    ['movers', 'Book movers or a truck', 'Get two or three prices in writing. Movers working inside Florida must be registered with the state, so ask for their number. Do not put down money you cannot get back until the closing date is firm.', { at: ['move', -21], href: 'https://www.fdacs.gov', n: 'State registration' }],
+    ['movers', 'Reserve the truck', 'A 26 ft truck should hold about three bedrooms in one trip. Weekends and month ends go first. Ask what it costs to change the date, in case closing moves.', { at: ['move', -21] }],
+    ['helpers', 'Line up people to help', 'Four to six is good. Give them a start time and an address.', { at: ['move', -14] }],
+    ['heavy', 'Decide who lifts the heavy pieces', 'Refrigerator, washer, big sofas, anything over about 150 lb. You can hire two people for a couple of hours just to load or unload.', { at: ['move', -10] }],
+    ['truckcover', 'Ask what covers the truck if it gets hit', 'Many car policies and credit cards leave out big rental trucks. Ask your insurance agent before you turn down the rental cover.', { at: ['move', -7] }],
     ['internet', 'Book the internet', 'Installers can be a week or more out. Ask the HOA first if any service comes with the dues.', { at: ['move', -14] }],
     ['power', 'Start the electric in your name', 'Duke Energy and OUC each serve part of 32828. Ask the seller which one has this house, then start service for the day you get the keys.', { at: ['close', -5] }],
     ['water', 'Start water and sewer', 'Likely Orange County Utilities, 407-836-5515. Confirm with the seller.', { at: ['close', -5], href: 'https://www.ocfl.net/WaterGarbageRecycling/WaterService.aspx', n: 'County water' }],
@@ -61,12 +64,16 @@ export const TODO = [
     ['first', 'Pack a first night box', 'One bag each: clothes, medicine, chargers. Plus toilet paper, towels, sheets, shower curtain, snacks and dog food.', { at: ['move', -1] }],
     ['papers', 'Put papers and valuables in your own car', 'IDs, closing papers, the lease, keys, medicine, jewelry, computers.', { at: ['move', -1] }]]],
   ['day', 'Moving day', '', [
+    ['daytruck', 'Photograph the truck before you drive off', 'Every side, the inside, the fuel gauge and the mileage. Check that the dolly, straps and blankets are in it.', { at: ['move', 0] }],
+    ['dayheight', 'Read the truck height before you drive', 'Big ones can be over 12 ft tall. Watch for low branches, gas station roofs and drive-throughs. Use a spotter to back up.', { at: ['move', 0] }],
+    ['dayload', 'Load the heavy things first, against the cab', 'Refrigerator upright, mattresses and sofas on end, boxes stacked heavy to light. Strap it across every few feet.', { at: ['move', 0] }],
     ['dayparking', 'Keep the driveway clear for the truck', 'Check any HOA rules about trucks first.', { at: ['move', 0] }],
     ['dayfloors', 'Cover the floors and door frames', 'Cardboard on the tile, plastic film on the carpet.', { at: ['move', 0] }],
     ['daybeds', 'Make the beds first', 'Then everything else can wait until tomorrow.', { at: ['move', 0] }],
     ['daybath', 'Put soap, paper and towels in the baths', '', { at: ['move', 0] }],
     ['daycheck', 'Check the old place before the truck leaves', 'Attic, garage shelves, yard, dishwasher, behind doors.', { at: ['move', 0] }],
-    ['daydamage', 'Look over the furniture before you sign for it', 'Write any damage on the mover\'s paper and take a photo.', { at: ['move', 0] }],
+    ['dayhelpers', 'Feed the helpers', 'Plenty of water, and lunch.', { at: ['move', 0] }],
+    ['dayreturn', 'Refuel, sweep out and return the truck', 'Match the fuel gauge in your photo. Look in the cab and the back for anything left behind.', { at: ['move', 0] }],
     ['daydoors', 'Close the pool doors and check the locks', 'Before the kids and dogs come in, and again before bed.', { at: ['move', 0] }]]],
   ['week', 'First week', '', [
     ['trash', 'Look up your trash days', 'Garbage and large items go one day, recycling and yard waste another. Put in the address to see which.', { at: ['move', 1], href: 'https://www.ocfl.net/CollectionSchedule', n: 'Find my days' }],
@@ -107,9 +114,9 @@ export const SHOP = [
     ['b-small', '20 small boxes', 'Books, tools, cans, anything heavy'], ['b-med', '25 medium boxes', 'Kitchen, toys, electronics'], ['b-large', '10 large boxes', 'Bedding, pillows, stuffed animals'], ['b-dish', '5 dish boxes', 'Plates and glasses. Buy these new'], ['b-robe', '5 wardrobe boxes', 'Or trash bags over clothes still on hangers'], ['b-tv', 'A TV box for each TV', 'If you did not keep the original'],
     ['b-tape', '8 rolls of packing tape and 2 tape guns', ''], ['b-paper', '25 lb of packing paper', 'Towels and clothes work too'], ['b-wrap', 'Bubble wrap and 2 rolls of stretch wrap', ''], ['b-matt', 'A bag for each mattress', ''], ['b-mark', 'Markers and a tape color for each room', ''], ['b-zip', 'Zip bags', 'For screws and cords'], ['b-tote', '5 to 10 lidded bins', 'For the garage, where cardboard gets damp']]],
   ['s-rent', 'Rent or borrow', '', [
-    ['r-dolly', 'Furniture dolly, hand truck and straps', ''], ['r-blank', '24 moving blankets', ''], ['r-ladder', 'A tall ladder', 'Family room, kitchen and foyer ceilings are about 12 ft']]],
+    ['r-dolly', 'Furniture dolly, hand truck and ratchet straps', 'Get an appliance dolly if the refrigerator or washer is coming'], ['r-blank', '24 moving blankets', ''], ['r-ladder', 'A tall ladder', 'Family room, kitchen and foyer ceilings are about 12 ft']]],
   ['s-first', 'For the first day', '', [
-    ['f-locks', 'New locks or a rekey kit', 'Count the outside doors at the walkthrough'], ['f-curtain', 'Shower curtains, liners and rings', 'Bath 3 and Bath 4 have tubs. Look before you buy'], ['f-paper', 'Toilet paper, hand soap and a trash can for each bath', 'There are four'], ['f-plunger', 'A plunger', 'Before you need it'], ['f-clean', 'Cleaning kit, vacuum bags and trash bags', ''], ['f-bulbs', 'Light bulbs and 9 volt and AA batteries', ''], ['f-ext', 'Fire extinguishers', 'One for the kitchen, one for the garage'], ['f-tools', 'Tape measure, screwdrivers, utility knife, flashlight', 'Keep these out of the truck'], ['f-aid', 'First aid kit', ''], ['f-food', 'Water, snacks, paper plates and coffee', '']]],
+    ['f-locks', 'New locks or a rekey kit', 'Count the outside doors at the walkthrough'], ['f-curtain', 'Shower curtains, liners and rings', 'Bath 3 and Bath 4 have tubs. Look before you buy'], ['f-paper', 'Toilet paper, hand soap and a trash can for each bath', 'There are four'], ['f-plunger', 'A plunger', 'Before you need it'], ['f-clean', 'Cleaning kit, vacuum bags and trash bags', ''], ['f-bulbs', 'Light bulbs and 9 volt and AA batteries', ''], ['f-ext', 'Fire extinguishers', 'One for the kitchen, one for the garage'], ['f-tools', 'Tape measure, screwdrivers, utility knife, flashlight', 'Keep these out of the truck'], ['f-gloves', 'Work gloves with grip', 'A pair for each person'], ['f-aid', 'First aid kit', ''], ['f-food', 'Water, snacks, paper plates and coffee', 'Enough for the helpers']]],
   ['s-house', 'For this house', 'Wait until you know what stays and what fits.', [
     ['h-filter', 'A/C filters', 'Read the size off the old one first'], ['h-blinds', 'Blinds or curtains', 'Bedrooms first. Measure each window'], ['h-pool', 'Pool test kit, skimmer net and brush', 'Ask what is staying'], ['h-poolalarm', 'Door alarms or a pool fence', ''], ['h-alarms', 'Smoke and carbon monoxide alarms', 'If the old ones are past 10 years'], ['h-hose', 'Garden hose and nozzle', ''], ['h-mats', 'Door mats', 'Front, garage and pool doors'], ['h-laundry', 'Washer and dryer', 'Only if they do not stay. Look at the dryer plug before you buy'], ['h-fridge', 'Refrigerator', 'Only if it does not stay. Measure the space'], ['h-yard', 'Lawn mower and yard tools, or a lawn service', '']]]
 ];
