@@ -20,6 +20,7 @@ import './places/part.js';
 import './places/systems.js';
 import './places/data.js';
 import './places/print.js';
+import './places/moving.js';
 import './search.js';
 import * as Offline from './offline.js';
 
