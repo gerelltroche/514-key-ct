@@ -725,7 +725,7 @@ setFiles(/* files: tools/v2/offline.py writes this */{
 "ui/main.js":["s","5c49fd231909",23722],
 "ui/message.js":["s","2c348b6ea383",3364],
 "ui/model.js":["s","45edbc8520c7",15806],
-"ui/moving-list.js":["s","1e6da11ba7f2",21643],
+"ui/moving-list.js":["s","2faf32c84438",22971],
 "ui/offline.js":["s","67c53e08a3dd",5769],
 "ui/owner.js":["s","df48d0edce3c",10026],
 "ui/pack.js":["s","116bc4fc0c8d",4871],
