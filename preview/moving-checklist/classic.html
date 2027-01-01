@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>514 Key Ct house model</title>
+<meta name="claude:search" content="A working model of the house at 514 Key Ct, Orlando, for buying and then owning it. The buying side lists weak spots with what to do, likely costs and insurance items; the owning side has an upkeep schedule, replacement plan, emergency shutoff card and records. A 3D model shows rooms, pins for each finding and estimated pipes, wiring, ducts and the chimney flue inside the walls. A home inspection summary, digital twin and home maintenance tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{ /* survey sheet: cool paper, ink, one orange accent. Frame: header / list + model / time bar */
+  --paper:#eef1f0; --panel:#f9faf9; --ink:#17242c; --muted:#56656d; --line:#d0d7d8; --accent:#c8501c; --scene:#dfe5e4; --chip:#e6eaea;
+  --now:#b3372d; --plan:#a8650c; --watch:#3f6f8f; --ok:#3d8f6a;
+  --disp:"IBM Plex Sans Condensed","Arial Narrow",sans-serif; --body:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#11181d;--panel:#182127;--ink:#e7edef;--muted:#9eabb2;--line:#2c3a42;--accent:#ff8246;--scene:#1c272e;--chip:#232f37;--now:#ff7b6e;--plan:#f0b34a;--watch:#7fb6d9;--ok:#6cc49b;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#11181d;--panel:#182127;--ink:#e7edef;--muted:#9eabb2;--line:#2c3a42;--accent:#ff8246;--scene:#1c272e;--chip:#232f37;--now:#ff7b6e;--plan:#f0b34a;--watch:#7fb6d9;--ok:#6cc49b;color-scheme:dark}
+*{box-sizing:border-box} html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:14px/1.45 var(--body);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+button,select,input{font:inherit;color:inherit} button{cursor:pointer} [hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.top h1{font:600 20px/1.1 var(--disp);margin:0} .top h1 small{display:block;font:400 11.5px/1.3 var(--mono);color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--chip)}
+.seg button{border:0;background:none;padding:6px 12px;font-weight:500;min-height:32px} .seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)} .seg button:disabled{opacity:.4;cursor:default}
+#search{position:relative;flex:1 1 220px;max-width:420px}
+#q{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--paper)}
+#results{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px;display:grid}
+#results button{border:0;background:none;text-align:left;padding:7px 8px;border-radius:4px;display:grid;grid-template-columns:78px 1fr;gap:8px} #results button:hover{background:var(--chip)}
+#results small{font:500 11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
+#timechip{display:none} #timechip.off{border-color:var(--accent);color:var(--accent)}
+#savestate{margin-left:auto;font:400 11.5px var(--mono);color:var(--muted)}
+</style>
+<header class="top">
+  <h1>514 Key Ct<small>Built 1995 · 2,455 sq ft · Orlando, FL</small></h1>
+  <div class="seg" role="group" aria-label="Mode"><button data-mode="buy" aria-pressed="true">Buying</button><button data-mode="own" aria-pressed="false">Owning</button></div>
+  <div id="search"><input id="q" type="search" placeholder="Search the house: roof, water shutoff, 2018…  ( / )" aria-label="Search the house" autocomplete="off"><div id="results" role="listbox" hidden></div></div>
+  <button class="mini" id="timechip" aria-expanded="false" aria-controls="timebar" title="Move the model and all ages to another date"></button>
+  <span id="savestate"></span>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(340px,410px) minmax(0,1fr);min-height:0}
+aside{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;border-right:1px solid var(--line);background:var(--panel)}
+#secnav{display:flex;border-bottom:1px solid var(--line);overflow-x:auto;padding:0 8px}
+#secnav button{flex:0 0 auto;border:0;background:none;padding:10px 8px 8px;font-size:13.5px;font-weight:500;color:var(--muted);border-bottom:2px solid transparent}
+#secnav button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+#pane{overflow:auto;padding:14px 16px 28px;min-height:0}
+h2{font:600 22px/1.15 var(--disp);margin:2px 0 4px} h3{font:600 15px var(--disp);margin:20px 0 8px;letter-spacing:.01em} h4{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 0 5px}
+.sub,.fine{color:var(--muted);font-size:13px;margin:0 0 10px;max-width:62ch} .fine{font-size:12.5px;margin-top:8px}
+.verdict{font-size:15.5px;line-height:1.45;margin:2px 0 14px;text-wrap:pretty} .count{font:400 12px var(--mono);color:var(--muted)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px} .tile{border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:10px 12px;text-align:left;display:grid;gap:1px}
+.tile b{font:600 24px/1.1 var(--disp);font-variant-numeric:tabular-nums} .tile span{font-weight:500} .tile small{color:var(--muted);font-size:12px} button.tile:hover{border-color:var(--accent)} .tile.flat b{font-size:20px}
+.list{list-style:none;margin:0;padding:0;display:grid} .list>li{border-top:1px solid var(--line)} .list>li:last-child{border-bottom:1px solid var(--line)}
+.row{width:100%;border:0;background:none;text-align:left;padding:9px 4px;display:grid;gap:3px;border-radius:4px} .row:hover{background:var(--chip)}
+.row.find{grid-template-columns:26px 1fr;column-gap:8px} .row.find .rm{grid-column:2} .row.find.done .rt{color:var(--muted);text-decoration:line-through}
+.rt{font-weight:500} .rm{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12.5px;color:var(--muted)} .row p{margin:2px 0 0;font-size:13px;color:var(--muted)} .one{flex:1 1 100%}
+.num{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:500 11.5px var(--mono);color:#fff;grid-row:span 2;margin-top:1px}
+.num.now,.pin.now{background:var(--now)} .num.plan,.pin.plan{background:var(--plan)} .num.watch,.pin.watch{background:var(--watch)} .pin.emg{background:var(--ink)}
+.sev{font:500 11px var(--mono);padding:1px 6px;border-radius:3px;border:1px solid currentColor;white-space:nowrap} .sev.now{color:var(--now)} .sev.plan{color:var(--plan)} .sev.watch{color:var(--watch)}
+.sev.now::before{content:"▲ "} .sev.plan::before{content:"◆ "} .sev.watch::before{content:"● "}
+.tag{font:500 11px var(--mono);padding:1px 6px;border-radius:3px;background:var(--chip);color:var(--ink)} .tag.st{background:var(--ink);color:var(--paper)} .cost{font-family:var(--mono);color:var(--ink)}
+.pv{font:500 11px var(--mono);white-space:nowrap} .pv::before{content:"";display:inline-block;width:8px;height:8px;margin-right:4px;border:1.5px solid currentColor;border-radius:50%;vertical-align:-1px}
+.pv.v{color:var(--ok)} .pv.v::before{background:currentColor} .pv.r::before{background:linear-gradient(90deg,currentColor 50%,transparent 50%)} .pv.o::before{border-radius:1px} .pv.e::before{border-style:dashed} .pv.u::before{border-style:dotted;opacity:.6}
+.lb{position:relative;height:7px;border-radius:4px;background:var(--chip);overflow:hidden;margin:3px 0 1px} .lb .win{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 6px)} .lb .age{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.age.ok{background:var(--ok)} .age.watch{background:var(--plan)} .age.due{background:#cf6a1c} .age.past{background:var(--now)} .lb.unk{height:auto;background:none;overflow:visible} .lb.unk span{font:400 11.5px var(--mono);color:var(--muted)}
+.more,.mini{border:1px solid var(--line);background:var(--paper);border-radius:5px;padding:5px 10px;font-size:13px;margin-top:8px} .mini{margin:0;white-space:nowrap} .more:hover,.mini:hover{border-color:var(--accent)}
+.chips,.quick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px} .chip,.chipbtn{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:4px 11px;font-size:13px} .chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)} .chipbtn:hover{border-color:var(--accent)} .chipbtn.ghost{border-style:dashed}
+.cov p{font-size:13px;color:var(--muted);margin:6px 0 0} .covbar{display:flex;height:9px;border-radius:5px;overflow:hidden;gap:2px} .covbar .v{background:var(--ok)} .covbar .r{background:var(--watch)} .covbar .o{background:var(--muted)} .covbar .e{background:var(--plan)} .covbar .u{background:var(--line)}
+.field{background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:6px 8px;width:100%}
+.sysh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:18px} .sysh h3{margin:0} .sysnote{margin:6px 0;font-size:13px;color:var(--muted)}
+.empty{color:var(--muted);font-size:13px} .lnk{border:0;background:none;padding:0;text-align:left;font-weight:500;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:2px}
+.tl,.own,.open{list-style:none;margin:8px 0 0;padding:0;display:grid} .tl li{display:grid;grid-template-columns:74px 1fr;gap:2px 8px;padding:7px 0 7px 10px;border-left:2px solid var(--line)} .tl li.past{border-left-color:var(--ink)} .tl li.on{border-left-color:var(--accent);background:var(--chip)}
+.tl li.future>span{color:var(--muted)} .tl .lnk{font:500 12px var(--mono);white-space:nowrap} .tl em{grid-column:2;font-style:normal}
+.own li,.open li{padding:9px 0 9px 10px;border-left:2px solid var(--line);border-bottom:1px solid var(--line)} .own li.on{border-left-color:var(--accent);background:var(--chip)} .own strong,.open strong{display:block} .mono{font:400 11.5px var(--mono);color:var(--muted)} .own p,.open p{margin:3px 0 0;font-size:13px}
+.tw{overflow-x:auto} table{border-collapse:collapse;width:100%;font-size:12.5px} th{text-align:left;font:500 11px var(--mono);color:var(--muted);text-transform:uppercase} th,td{padding:6px 8px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.bars{display:flex;align-items:flex-end;gap:5px;height:118px;padding-top:6px;border-bottom:1px solid var(--line)} .bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px} .bars i{display:block;width:100%;background:var(--ink);border-radius:2px 2px 0 0} .bars div:last-child i{background:var(--accent)} .bars b{font:400 10px var(--mono);color:var(--muted)}
+.task{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:start;padding:10px 4px} .task p{margin:3px 0 0;font-size:13px;color:var(--muted)} .task.over{border-left:3px solid var(--now);padding-left:8px} .overtxt{color:var(--now);font-weight:500} .where{white-space:normal}
+.gantt{margin-top:12px;display:grid} .gax{display:flex;justify-content:space-between;margin-left:46%;font:400 10.5px var(--mono);color:var(--muted);padding-bottom:3px;border-bottom:1px solid var(--line)}
+.grow{display:grid;grid-template-columns:46% 1fr;align-items:center;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:6px 0} .grow:hover{background:var(--chip)} .gn{font-weight:500;font-size:13px;padding-right:8px} .gn small{display:block;font:400 11px var(--mono);color:var(--muted)}
+.gt{position:relative;height:14px;background:linear-gradient(90deg,var(--accent) 0 2px,transparent 2px)} .gb{position:absolute;top:2px;bottom:2px;border-radius:3px;background:var(--plan)} .gb.past{background:var(--now)} .gunk{position:absolute;left:8px;top:-1px;font:400 11px var(--mono);color:var(--muted)} .gb.past+.gunk{left:calc(3% + 6px)}
+.facts{display:grid;grid-template-columns:150px 1fr;gap:6px 10px;align-items:center;font-size:13px} .facts label{color:var(--muted)} .log li{display:grid;grid-template-columns:1fr auto;gap:8px;padding:8px 2px;font-size:13px} .log p{margin:2px 0 0;color:var(--muted)}
+.emg .row p{color:var(--ink)}
+</style>
+<main>
+<aside>
+  <nav id="secnav" role="tablist" aria-label="Sections"></nav>
+  <div id="pane"></div>
+</aside>
+
+<style>
+#stage{position:relative;min-height:0;min-width:0;background:var(--scene);overflow:hidden}
+#cv{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#labels,#pins{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.rl{position:absolute;left:0;top:0;pointer-events:auto;border:0;background:color-mix(in srgb,var(--panel) 82%,transparent);border-radius:4px;padding:1px 6px;text-align:center;line-height:1.2;white-space:nowrap}
+.rl b{display:block;font:600 12px var(--disp)} .rl i{font:normal 10px var(--mono);color:var(--muted)} .rl:hover{background:var(--panel);outline:1px solid var(--accent)} #labels.dim .rl{opacity:.75}
+.pin{position:absolute;left:0;top:0;pointer-events:auto;width:26px;height:26px;border-radius:50% 50% 50% 2px;border:2px solid #fff;color:#fff;font:600 12px var(--mono);display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.35);padding:0}
+.pin::after{content:"";position:absolute;inset:-9px} .pin:hover{outline:2px solid var(--accent);outline-offset:1px;z-index:2}
+#tip{position:absolute;left:0;top:0;pointer-events:none;background:var(--ink);color:var(--paper);font-size:12px;padding:3px 8px;border-radius:4px;max-width:210px;z-index:5}
+#bar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;align-items:center;z-index:6;pointer-events:none} #bar>*{pointer-events:auto}
+#bar .seg,#bar .tb{background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.16)} .tb{border:1px solid var(--line);border-radius:6px;padding:6px 12px;font-weight:500;min-height:34px} #bar .tb[aria-pressed="true"],.tb[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.lab{font:500 10.5px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:0 8px 0 10px;display:grid;place-items:center;border-right:1px solid var(--line)}
+#mbar{display:none} #cardclose .bk{display:none}
+#syspop{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);width:min(320px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:10px;display:grid;gap:4px;z-index:7}
+#syspop p{margin:0 0 4px;font-size:12.5px;color:var(--muted)} #syspop button{border:1px solid var(--line);background:var(--paper);border-radius:5px;padding:6px 9px;text-align:left;display:flex;align-items:center;gap:8px}
+#syspop button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)} #syspop i,#legend i{width:16px;height:5px;border-radius:3px;flex:0 0 auto}
+#legend{position:absolute;left:12px;bottom:60px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:11.5px;display:grid;gap:2px;z-index:4;max-width:190px}
+#legend span{display:flex;align-items:center;gap:6px} #legend em{font-style:normal;color:var(--muted);margin-top:3px}
+#heatkey{position:absolute;left:12px;top:12px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font-size:11.5px;display:grid;gap:2px;z-index:4} #heatkey i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+#hint{position:absolute;left:12px;top:12px;margin:0;font-size:12px;color:var(--muted);background:color-mix(in srgb,var(--panel) 80%,transparent);padding:3px 8px;border-radius:4px;max-width:min(360px,60%)} #heatkey:not([hidden])~#hint{top:auto;display:none}
+#walkui{position:absolute;right:12px;bottom:64px;display:grid;gap:6px;justify-items:end;z-index:5} #minimap{width:150px;height:150px;background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid var(--line);border-radius:6px;cursor:crosshair}
+.pad{display:grid;grid-template-columns:repeat(3,42px);gap:4px} .pad .tb{padding:0;height:42px;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.16);background:var(--panel)} .pad .w{grid-column:span 3;font-size:12.5px}
+#card{position:absolute;right:12px;top:12px;width:min(350px,calc(100% - 24px));max-height:calc(100% - 84px);background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 32px rgba(0,0,0,.2);display:grid;grid-template-rows:minmax(0,1fr);z-index:8}
+#cardbody{overflow:auto;padding:14px 16px 18px} #cardclose{position:absolute;right:8px;top:8px;width:30px;height:30px;border:1px solid var(--line);border-radius:50%;background:var(--paper);font-size:15px;line-height:1;z-index:1}
+#card h3{font:600 19px/1.2 var(--disp);margin:2px 34px 4px 0;text-wrap:balance} #card p{margin:0 0 6px} .crumb{font:400 11.5px var(--mono);color:var(--accent);margin:0 34px 2px 0!important} .mat{color:var(--muted)} .tags{display:flex;gap:6px;flex-wrap:wrap}
+.room{background:var(--chip);border-radius:5px;padding:7px 9px;font-size:13px} #card dl{display:grid;grid-template-columns:112px 1fr;gap:7px 10px;margin:10px 0 0} #card dt{color:var(--muted);font-size:12.5px} #card dd{margin:0} #card small{display:block;color:var(--muted);font-size:12px;line-height:1.35}
+.note{border-left:3px solid var(--line);padding:2px 0 2px 10px;margin:12px 0 0!important;font-size:13px} .note.warn{border-color:var(--accent)} .who{font-weight:500} .ev{font-size:13px;color:var(--muted)} .ev b{color:var(--ink)}
+.phs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px} .ph{border:1px solid var(--line);border-radius:5px;padding:0;overflow:hidden;background:var(--chip);aspect-ratio:16/9} .ph img{width:100%;height:100%;object-fit:cover;display:block} .ph:hover{border-color:var(--accent)}
+#pip{position:absolute;left:12px;top:44px;width:230px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.2);padding:8px;display:grid;gap:5px;z-index:5} #pip b{font:600 14px var(--disp)} #pipbtn{border:0;padding:0;background:var(--chip);border-radius:5px;overflow:hidden;aspect-ratio:16/9} #pipimg{width:100%;height:100%;object-fit:cover;display:block}
+#pipcap{margin:0;font-size:12px;color:var(--muted);line-height:1.3} .pipnav{display:flex;align-items:center;justify-content:space-between;font:400 11px var(--mono);color:var(--muted)}
+#lightbox{position:fixed;inset:0;z-index:50;background:rgba(10,16,20,.88);display:grid;place-items:center;align-content:center;gap:10px;padding:20px} #lbimg{max-width:min(1100px,96vw);max-height:80vh;border-radius:6px} #lbcap{color:#fff;margin:0;font-size:14px;text-align:center;max-width:70ch} #lbclose{position:absolute;right:16px;top:14px;width:38px;height:38px;border-radius:50%;border:0;font-size:20px;background:#fff;color:#17242c}
+.plain{margin:0;padding-left:18px;font-size:13px} .noteform{display:grid;grid-template-columns:1fr 90px;gap:6px;margin-top:8px} .noteform .wide{grid-column:1/-1} .noteform .mini{grid-column:1/-1;justify-self:start} .step{display:flex;justify-content:space-between;margin-top:16px}
+</style>
+<section id="stage" aria-label="3D model of the house">
+  <canvas id="cv"></canvas>
+  <div id="labels"></div><div id="pins"></div><div id="tip" hidden></div>
+  <div id="heatkey" hidden><span><i style="background:#3d8f6a"></i>Within expected life</span><span><i style="background:#b98a12"></i>Nearing replacement age</span><span><i style="background:#cf6a1c"></i>In its replacement window</span><span><i style="background:#bf3b30"></i>Past typical life</span><span><i style="background:#7d8a92"></i>Age unknown</span></div>
+  <p id="hint"></p>
+  <div id="pip" hidden><b id="piproom"></b><button id="pipbtn" aria-label="Enlarge this video still"><img id="pipimg" alt=""></button><p id="pipcap"></p><div class="pipnav"><button class="mini" data-pip="-1" aria-label="Previous still">‹</button><span id="pipn"></span><button class="mini" data-pip="1" aria-label="Next still">›</button></div></div>
+  <div id="legend" hidden><span data-k="plumb"><i style="background:#2f7fd6"></i>Cold water</span><span data-k="plumb"><i style="background:#d64a3a"></i>Hot water</span><span data-k="drain"><i style="background:#6d5a8c"></i>Drains and vents</span><span data-k="elec"><i style="background:#f0cf3a"></i>Wiring</span><span data-k="hvac"><i style="background:#b9bec2"></i>Ducts</span><span data-k="poolp"><i style="background:#1f9d8f"></i>Pool lines</span><span data-k="fire"><i style="background:#c9722b"></i>Chimney parts</span><em>Routes are estimates, not surveyed.</em></div>
+  <div id="walkui" hidden>
+    <canvas id="minimap" width="150" height="150" aria-label="Map: click to jump"></canvas>
+    <div class="pad"><button class="tb" data-walk="left" aria-label="Turn left">↶</button><button class="tb" data-walk="fwd" aria-label="Step forward">▲</button><button class="tb" data-walk="right" aria-label="Turn right">↷</button><button class="tb w" data-walk="turn">Turn around</button></div>
+  </div>
+  <div id="syspop" hidden>
+    <p>Show what runs inside the walls, attic and slab. Walls turn see-through while any are on.</p>
+    <button data-sysk="fire"><i style="background:#c9722b"></i>Fireplace and flue</button>
+    <button data-sysk="plumb"><i style="background:#2f7fd6"></i>Water supply</button>
+    <button data-sysk="drain"><i style="background:#6d5a8c"></i>Drains and vents</button>
+    <button data-sysk="elec"><i style="background:#f0cf3a"></i>Electrical</button>
+    <button data-sysk="hvac"><i style="background:#b9bec2"></i>Air conditioning</button>
+    <button data-sysk="struct"><i style="background:#a8733a"></i>Structure</button>
+    <button data-sysk="poolp"><i style="background:#1f9d8f"></i>Pool and gas lines</button>
+    <button id="b-heat" aria-pressed="false">Color everything by remaining life</button>
+  </div>
+  <div id="mbar"><button class="tb" id="sizebtn" aria-pressed="false">Bigger</button><button class="tb" id="viewbtn" aria-expanded="false" aria-controls="bar">View</button></div>
+  <div id="bar">
+    <div class="seg" role="group" aria-label="View"><span class="lab">View</span><button data-view="3d" aria-pressed="true">3D</button><button data-view="plan" aria-pressed="false">Floor plan</button><button data-view="walk" aria-pressed="false">Walk</button></div>
+    <div class="seg" role="group" aria-label="Walls"><span class="lab">Walls</span><button data-walls="solid" aria-pressed="true">Solid</button><button data-walls="open" aria-pressed="false">Roof off</button><button data-walls="cut" aria-pressed="false">Cutaway</button><button data-walls="ghost" aria-pressed="false">See-through</button></div>
+    <button class="tb" id="sysbtn" aria-pressed="false">Inside the walls</button>
+    <button class="tb" id="b-home" title="Reset the view (H)">Reset</button>
+  </div>
+  <div id="card" hidden><button id="cardclose" aria-label="Close details"><span class="x">×</span><span class="bk">‹ Back to the list</span></button><div id="cardbody"></div></div>
+</section>
+</main>
+
+<style>
+footer{display:grid;grid-template-columns:auto minmax(120px,1fr) auto auto;gap:6px 14px;align-items:center;padding:7px 16px;border-top:1px solid var(--line);background:var(--panel)}
+#datelabel{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;font-size:12.5px;color:var(--muted)} #datelabel strong{font:600 16px var(--disp);color:var(--ink);min-width:74px} #datelabel .fut{color:var(--accent);font:400 11px var(--mono)}
+#date{width:100%;accent-color:var(--accent)} footer input[type=month]{background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:4px 6px}
+@media (max-width:900px){
+  /* phone: nothing scrolls but the panel. Header, model on top, answers underneath, time bar on request. */
+  body{height:100dvh;overflow:hidden}
+  .top{padding:6px 8px;gap:6px;flex-wrap:nowrap;position:relative} .top h1{font-size:15px;white-space:nowrap} .top h1 small,#savestate{display:none}
+  .top .seg button{padding:5px 7px;min-height:34px;font-size:13.5px} #search{flex:1 1 0;min-width:70px} #q{padding:7px 8px;min-height:34px} #search:focus-within{position:absolute;left:8px;right:8px;z-index:31} #results{position:fixed;left:8px;right:8px;top:50px}
+  #timechip{display:inline-block;min-height:34px;padding:5px 6px;font:500 11.5px var(--mono);white-space:nowrap}
+  main{grid-template-columns:1fr;grid-template-rows:36dvh minmax(0,1fr)} body.bigstage main{grid-template-rows:64dvh minmax(0,1fr)}
+  #stage{order:-1} aside{border-right:0;border-top:1px solid var(--line);position:relative}
+  #secnav{padding:0 30px 0 6px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);scrollbar-width:none} #secnav button{padding:11px 9px 9px}
+  #pane{padding:10px 12px 28px} .verdict{font-size:14px;margin:0 0 10px} .tile{padding:7px 10px} .tile b{font-size:21px} .tile small{font-size:11.5px;line-height:1.3}
+  .row{padding:11px 4px} .mini,.more,.chip,.chipbtn{min-height:36px}
+  footer{display:none;grid-template-columns:1fr auto;padding:6px 12px} body.timeopen footer{display:grid} #datelabel,#date{grid-column:1/-1}
+  /* details open under the model, so the model keeps showing where the thing is */
+  #card{position:absolute;inset:0;width:auto;max-height:none;border:0;border-radius:0;box-shadow:none;grid-template-rows:auto minmax(0,1fr)}
+  #cardclose{position:static;width:auto;height:auto;min-height:36px;border-radius:5px;margin:8px 12px 0;padding:5px 12px;justify-self:start;font-size:13px;font-weight:500} #cardclose .x{display:none} #cardclose .bk{display:inline}
+  #cardbody{padding:8px 12px 24px} #card h3,.crumb{margin-right:0!important}
+  /* model controls fold into one button so pins and the house stay visible */
+  #mbar{position:absolute;right:8px;bottom:8px;display:flex;gap:6px;z-index:6} #mbar .tb{background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.16);padding:6px 10px;font-size:13px}
+  #bar{display:none;left:8px;right:8px;bottom:50px;gap:5px} #stage.baropen #bar{display:flex} #bar .lab{display:none} .seg button,.tb{padding:6px 9px}
+  #syspop{bottom:8px;max-height:calc(100% - 16px);overflow:auto;grid-template-columns:1fr 1fr;width:calc(100% - 16px)} #syspop p,#syspop #b-heat{grid-column:1/-1} #syspop button{padding:6px 7px;font-size:13px}
+  #legend,#heatkey{left:8px;right:8px;top:8px;bottom:auto;max-width:none;display:flex;flex-wrap:wrap;gap:1px 10px;padding:4px 7px;font-size:10.5px} #legend em{margin:0}
+  .rl b{font-size:11px} .rl i{display:none} #stage.focus #labels,#stage.haspins #labels{display:none}
+  #hint{display:none} #walkui{right:8px;bottom:50px} #minimap{width:92px;height:92px} .pad{grid-template-columns:repeat(3,38px)} .pad .tb{height:38px}
+  #pip{width:132px;top:8px;left:8px;padding:5px} #pipcap{display:none}
+}
+table.specs{width:100%;border-collapse:collapse;font-size:12.5px;margin:4px 0 6px}table.specs th{text-align:left;font-weight:600;vertical-align:top;padding:4px 8px 4px 0;width:30%;color:inherit}table.specs td{vertical-align:top;padding:4px 6px 4px 0;border:0}table.specs tr+tr th,table.specs tr+tr td{border-top:1px solid rgba(127,127,127,.22)}.sb{display:inline-block;font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:9px;border:1px solid currentColor;white-space:nowrap}.sb.seen{color:#1f6f4a}.sb.record{color:#2b5f9e}.sb.guess{color:#a2590c;border-style:dashed}.specnote{font-size:11.5px;opacity:.75;margin:0 0 8px}
+</style>
+<div id="lightbox" hidden><button id="lbclose" aria-label="Close">×</button><img id="lbimg" alt=""><p id="lbcap"></p></div>
+<footer id="timebar">
+  <div id="datelabel"></div>
+  <input type="range" id="date" min="0" max="623" step="1" aria-label="Move through time, 1994 to 2045">
+  <input type="month" id="month" min="1994-01" max="2045-12" aria-label="Jump to a month">
+  <button class="mini" id="today">Today</button>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="data.js"></script>
+<script src="data2.js"></script>
+<script src="scene.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
